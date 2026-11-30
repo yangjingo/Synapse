@@ -57,6 +57,10 @@ For a deck and an article on the same topic, run Talk Slides and Tech Blog with 
 - [CLI Revolution](examples/cli-revolution/)
 - [Nano Claude Code](examples/nano-cc/)
 
+## Blog roadmap
+
+Track the Why.J technical blog series in the [Blog Roadmap](docs/blog-roadmap.md) and [weekly tracking issue #4](https://github.com/yangjingo/Synapse/issues/4). Research, draft review, illustrations, and publication are tracked separately.
+
 ## Develop
 
 ```bash
