@@ -34,11 +34,12 @@ DeepInfer 的 1201 更新主要解决已有推理架构在不同硬件上的执�
 | 单用户输出 TPS | 137.9 | 238.9 |
 | TTFT P50 / P90 | 277 / 459 ms | 205 / 380 ms |
 | TPOT（输出速度倒数） | 7.25 ms | 4.19 ms |
-| 缓存命中率（复算口径） | 97.2% | 97.2% |
-| P:D 卡数（复算口径） | 1.24:1 | 1:1 |
+| 平均输入长度（原表共享项） | 98,440 token | 98,440 token |
+| 平均输入缓存命中率（原表共享项） | 97.2% | 97.2% |
+| 生产集群 P:D 卡数比 | 1.24:1 | 1:1 |
 | 闲时收入 / 卡 / 小时 | $17.6 | $47.5 |
 
-上表来自作者提供的 12 月 1 日性能截图及讨论中的复算口径；[官方部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)独立确认两平台的美元收入。原始截图未纳入仓库，其余截图数字仍需作者复核或补充可公开来源。SM100 是架构名称，本文不推断具体 GPU SKU。上表不等同于离线 Pareto 点。
+[DeepSeek 公开披露（新浪转载）](https://finance.sina.com.cn/jjxw/2026-12-01/doc-inkarxcw7326129.shtml)的[原始表图](https://n.sinaimg.cn/finance/crawl/434/w550h684/20261201/c120-49dfe00292f72c7e7838cf1da7530cbc.png)记录了 2026 年 12 月 1 日北京时间 16:00–18:00（08:00–10:00 UTC）的线上运行数据。原表将平均输入长度 98,440 token 和平均输入缓存命中率 97.2% 列为共享项，未给出各平台的独立值。对照平台在表图中写作「竞品」，[官方部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#L17)按对应的 $47.5 单卡小时收入标明为 SM100；本文不推断具体 GPU SKU。TPOT 是根据披露的单用户输出速度取倒数得到的。线上数据与下文可复现的离线 Sweep 口径不同。
 
 [官方 README](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/README.md)说明当前公开版本提供 Offline Inference 和规模化服务所需的核心能力。[EngineType](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/engine/engine_type.py)定义 NORMAL、PROMPT、COMPLETION；[LLMEngine 的虚函数](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/engine/llm_engine.py#L829)保留 init_pd_split()、send_processed_prompts()、KV 保存和后处理等服务化接口。
 
@@ -205,7 +206,7 @@ Prefill 在单步内处理大量 token，Decode 则在小步迭代中频繁读�
 
 [部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)建议 Prefill 用 EP2–8 / DP2–8，Decode 用 EP64–128 / DP64–128。官方离线 Sweep 则分别用 EP8、EP64 测这两个阶段。两次离线测试的并行规模说明每组有多大；按生产负载配卡时，还要根据输入长度、输出长度、命中率和 KV 交接耗时决定各阶段的资源量。
 
-DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径由作者确认。UBL128 的物理拓扑和具体布线仍待核对。
+DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径由作者确认。原表的 1.24:1 是生产集群的 P:D 卡数比。它不说明每台机器承担哪一阶段，也不能用来推导 UBL128 的物理拓扑和布线。
 
 ## 09. 用同配置 A/B 验证每一类收益
 
@@ -241,7 +242,7 @@ DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径
 
 **单卡收入衡量设备产生的计费 Token 价值，而真实部署性价比还必须比较满足 SLA 的 Goodput 与包含存储、网络、电力等成本的 TCO。**
 
-设未缓存输入吞吐 Qp=26,030 tokens/s/card，命中率 h=0.972，Prefill 利用率 u=0.8。有效输入吞吐 Qeff=Qp/(1−h)=929,642.9 tokens/s/card（满载）。缓存复用放大有效吞吐约 35.7 倍，但没有改变 NPU 的物理算力。采用作者提供的闲时价格：缓存输入 ph=0.02 元/M token、未缓存输入 pm=1 元/M token、输出 po=4 元/M token。
+设未缓存输入吞吐 Qp=26,030 tokens/s/card，命中率 h=0.972，Prefill 利用率 u=0.8。有效输入吞吐 Qeff=Qp/(1−h)=929,642.9 tokens/s/card（满载）。缓存复用放大有效吞吐约 35.7 倍，但没有改变 NPU 的物理算力。[公开表图](https://n.sinaimg.cn/finance/crawl/434/w550h684/20261201/c120-49dfe00292f72c7e7838cf1da7530cbc.png)列出的闲时价格为：缓存输入 ph=0.02 元/百万 token、未缓存输入 pm=1 元/百万 token、输出 po=4 元/百万 token。80% 是复算采用的 Prefill 利用率假设。
 
 `Rp = 3600 × u × Qp × (pm + h/(1−h) × ph) / 10^6`
 
@@ -249,11 +250,11 @@ DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径
 
 `Rcard = (r × Rp + Rd) / (r + 1)`
 
-代入 Qd=7,409、r=1.24，得到 Rp≈127.01 元/h、Rd≈106.69 元/h、Rcard≈117.94 元/h。采用截图讨论中的汇率 6.7 元/USD，得到约 $17.6。SM100 采用 Qp=77,740、Qd=17,840、r=1，其他参数同口径复算，得到约 318.12 元/h，即 $47.5。[官方 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)确认最终两组美元收入；输入价格及其他截图参数仍需补入原始披露证据。
+代入 Qd=7,409、r=1.24，得到 Rp≈127.01 元/h、Rd≈106.69 元/h、Rcard≈117.94 元/h。SM100 采用 Qp=77,740、Qd=17,840、r=1，同口径复算得到约 318.12 元/卡小时。按复算采用的 6.7 元/USD 折算，两者分别约为 $17.6 和 $47.5，与[官方 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#L17)一致。这个数字是按闲时价格折算的收入，没有扣除成本，不能视为利润或 TCO。
 
 ![Figure 10: From throughput to revenue](figures/figure-10-economics.svg)
 
-*Figure 10: From throughput to revenue.* 图把 P、D 单卡小时收入按卡数加权。输入采用原稿中的闲时价格与利用率假设，最终美元收入可在部署 Q&A 核对。[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
+*Figure 10: From throughput to revenue.* 图把 P、D 单卡小时收入按卡数加权。闲时价格来自公开表图，Prefill 利用率是复算假设。最终美元收入可在部署 Q&A 核对。[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
 
 | 比较指标 | 950DT-PC16 | SM100 |
 | --- | --- | --- |
@@ -284,7 +285,7 @@ DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径
 | 待核验 | 建议证据 |
 | --- | --- |
 | UBL128 的物理拓扑和布线 | 正式机型资料、线上配置 |
-| 性能截图与价格/利用率 | 可公开原始披露 |
+| 线上采样与统计细节 | 请求筛选、聚合与分位数口径 |
 | CANN 9.3 独立收益 | 官方 release notes、固定库版本实验 |
 | 1201 的增量 TPS | 父版本与当前版本同配置曲线 |
 | 具体 Kernel 与 UDMA 收益 | msprof Trace、逐项消融 |
