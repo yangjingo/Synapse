@@ -1,10 +1,29 @@
 # 文字结构
 
-## 用观点写标题
+## 先定题再命名
 
-文章和章节标题默认用陈述句表达观点。标题写出主体和关键判断，让读者扫完目录就能看出论证怎样推进。「参考资料」等功能性标题可以直接标明用途。用户给定的文章标题按原题处理。
+1. 从材料中选一个同行能认出的专业对象，例如 KV Cache 池化、分布式租约或留出集。用一句话写清读者在哪个场景遇到了什么现象、取舍或失败。
+2. 写下正文能交付的答案，并找到能改变判断的一条证据。可以是一手论文、固定版本源码、同口径对照或一条失败时序。手头只有工作假说时，标题提出可检验的问题，正文交代怎样验证。
+3. 按文章类型选择标题。主标题保留一个中心对象和一个读者关心的关系。场景、版本或基线会改变判断时，把必要的限定写进主标题、导语或紧邻的副标题。沿用用户已经定下的标题。
 
-把「前缀命中了，为什么还要回放窗口？」改成「全局 KV 命中后，局部窗口仍可能需要回放」。本节首段从第二轮请求的缓存状态引出回放问题。
+| 文章类型 | 主标题交代什么 | 示例 |
+| --- | --- | --- |
+| 机制解释 | 技术对象与一个可观察、值得解释的现象 | Top-K 稀疏注意力为何仍可能保留整段 KV Cache？ |
+| 架构与工程取舍 | 机制、它影响的决定及成立条件 | KV Cache 池化命中后，回读何时比重算更慢？ |
+| 实验与复盘 | 可追溯的变化及其指标、基线或失败条件 | 推送式 KV 传输把哪些步骤移出首 token 关键路径？ |
+| 综述 | 可检索的专业名词和必要的研究范围 | 混合注意力模型的前缀缓存 |
+| 教程 | 读者能完成的操作和验收结果 | 用留出集验收 Agent 的工具调用 |
+
+将「提高可靠性」「改善性能」落实到可观察的动作或结果，例如「迟到的完成回报能否让请求提前执行」。标题中的性能幅度由明确的负载、指标、基线和测量结果支撑。用自己稿件中的场景组织这些信息，外部样本用于理解写法。
+
+## 按阅读顺序写节标题
+
+- **机制文沿同一个请求或数据对象推进。** 章节承接前一节的结果，依次解释组件如何改变状态、消费方何时能读、什么情况下需要重放，以及怎样验证。论证节默认用陈述句写出技术主体、动作和结果。
+- **综述让同级章节采用同一个分类轴。** 可以按状态类型、训练目标或失效条件组织。具体论文和模型放到相应机制下面。同级章节用同一组问题比较方法，例如用途、前提、代价和边界。
+- **教程沿实际执行顺序写。** 章节用动词交代读者要做什么，明确哪一步交付了下一步需要的输入或检查结果。
+- **实验和复盘沿决策变化写。** 先交代初始基线，再解释瓶颈、改动和对照，最后指出哪一种负载或反例会改变选择。开放问题可以用问句，正文要给出可判定的条件。
+
+术语、步骤、参考资料等职责明确的标题可用短语。检验同级目录是否处在同一层级，并检查每个论证节是否回答了主标题的一部分。若节标题只能说「恢复机制」，沿请求找出它真正要讲的事，例如「推理引擎重放快照后的 token 来补齐窗口状态」。本节首段用第二轮请求的状态交代为什么需要重放。
 
 ## 用 QCSA 组织章节
 
@@ -53,6 +72,13 @@
 | [vLLM · PagedAttention](https://vllm.ai/blog/2023-06-20-vllm) 和 [vLLM V1](https://vllm.ai/blog/2025-01-27-v1-alpha-release) | 把比较对象写进基准句，说明硬件、模型、请求和指标。机制段落可沿一个对象解释它如何跨组件流动，读者据此理解结果的适用范围。 |
 | [SGLang · RadixAttention](https://www.lmsys.org/blog/2024-01-17-sglang/) 和 [Unified Radix Cache](https://www.lmsys.org/blog/2026-08-11-unified-radix-cache) | 用一个请求序列把缓存状态变化、图和操作关联起来。出现共享对象时，进一步说明各组件在哪个条件下能复用，与实现链接对应。 |
 | [Lil’Log · LLM Powered Autonomous Agents](https://lilianweng.github.io/posts/2023-06-23-agent/) 和 [Contrastive Representation Learning](https://lilianweng.github.io/posts/2021-05-31-contrastive/) | 先按问题组织概念，再以工作名配作者归因，说明一项工作如何解决当前问题。相邻工作可以沿同一个变量比较，正文保留必要连接，书目承担查找功能。 |
+| [Andrej Karpathy · The Unreasonable Effectiveness of Recurrent Neural Networks](https://karpathy.github.io/2015/05/21/rnn-effectiveness/) 和 [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) | 展示意外的输出再解释机制。写操作手册时按数据、基线、过拟合检查、正则化和调参的依赖顺序命名。 |
+| [Latent Space · The Inference Engineering Masterclass](https://latent.space/p/inference-eng/) | 用一个长请求打开宽主题，先走缓存感知路由和 Prefill/Decode，再扩展到部署取舍。 |
+| [LMCache · How gRPC in LMCache Closed the Gap and Surpassed ZMQ](https://blog.lmcache.ai/en/2026/11/23/grpc-in-lmcache-surpassed-zmq/) | 用具体基线让性能主张可核对。逐节交代初始差距、瓶颈、改动，以及单引擎和饱和服务端的不同结果。 |
+| [Simon Willison · Agentic Engineering Patterns](https://simonwillison.net/guides/agentic-engineering-patterns/) | 系列名标明专业主题。单篇提出具体判断或操作，子节交代实践条件、测试和反例。 |
+| [Eugene Yan · Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/) | 每节用「机制 + 用途」命名，再用同一组问题解释为什么需要、机制是什么和怎么采用。 |
+| [Martin Kleppmann · How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) | 先用一次租约过期后的迟到写入暴露问题，再以 fencing token 和存储端检查回答。 |
+| [知乎 · 如何理解 attention 中的 Q、K、V](https://www.zhihu.com/tardis/bd/ans/3224081301) | 答主先交代 Q/K 用于计算权重、V 用于加权求和，再展开例子。提问标题体现读者的疑问，首段和答主自设的小标题体现回答的组织方式。 |
 
 审稿时读出含链接的句子，检查锚文本能否直接融入语法，读者能否知道点击目标与本句的关系。检查段末、表格单元格和列表项是否残留孤立的来源。链接处在句尾时也应由句子的动作管辖，例如「维护者核对了〔本次 Actions 运行〕」。
 

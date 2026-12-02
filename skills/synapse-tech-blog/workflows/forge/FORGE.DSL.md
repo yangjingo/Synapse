@@ -41,6 +41,7 @@ Version: Synapse v{version} | Author: Why.J | Date: YYYY/MM/DD
 
 - NO image, NO pulse, NO visual-box
 - Subtitle is a Chinese sentence describing the talk's core thesis (NOT "Synapse vX.X")
+- Use one recognized technical subject in the cover title. Keep the audience's concrete question or decision in the title or subtitle.
 
 #### Context
 
@@ -80,7 +81,8 @@ Version: Synapse v{version} | Author: Why.J | Date: YYYY/MM/DD
 ```
 
 - `push-left` layout. NO image, NO pulse, NO visual-box.
-- Questions grow from Context facts, referencing fact numbers.
+- Ground each question in numbered Context facts. Name the object and ask for a specific mechanism, boundary, or decision.
+- In the page plan, pair each question with its evidence page and answer. Use Q4 to synthesize the preceding answers.
 - Items use `fragment` class for sequential reveal.
 
 #### Mechanism
@@ -100,6 +102,7 @@ Version: Synapse v{version} | Author: Why.J | Date: YYYY/MM/DD
 ```
 
 - Grid layout (65%/35%). Must have pulse + visual-box.
+- Use a complete statement for a claim-bearing heading. Name the component, its action, and the effect or condition the page explains.
 - Visual-box: finished `::image` OR `::code` OR `::math`; prompt text is planning metadata, not slide content.
 - When `examples/<project>/DESIGN.md` exists, enrich the prompt with its `Figure prompt suffix / 风格控制` and `文件落地`.
 - Generation path for any new/recreated raster visual: invoke `$imagegen` and use its default built-in `image_gen` tool mode. If it fails, report the failure; API/CLI fallback requires explicit user approval.
@@ -122,6 +125,7 @@ Version: Synapse v{version} | Author: Why.J | Date: YYYY/MM/DD
 - `push-left` layout. NO visual-box.
 - Q→A strict mapping: Q1→A1, Q2→A2, Q3→A3.
 - Q4 becomes pulse with fragment animation.
+- If the evidence is incomplete, state the supported boundary and the observation needed to resolve the question.
 
 #### Reference
 
