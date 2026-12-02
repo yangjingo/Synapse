@@ -2,7 +2,7 @@
 
 *Why.J · Engineering Notes · 2026-12-02 · Draft*
 
-拿一条 128 Ki-token 的 DeepSeek-V4.1-Flash 请求做验收。离线 Benchmark 可以先在本地准备 124 Ki-token 的前缀，只测剩下 4 Ki-token 的 Prefill，再单独测 Decode。把请求放到真正的 P/D 服务里，还要把 KV 交给另一个实例。两条路径都能给出 TPS，哪些数字能用于上线验收？
+拿一条输入为 128K token（131,072 token）的 DeepSeek-V4.1-Flash 请求做验收。离线 Benchmark 可以先在本地准备 124K token 的前缀，只测剩下 4K token 的 Prefill，再单独测 Decode。把请求放到真正的 P/D 服务里，还要把 KV 交给另一个实例。两条路径都能给出 TPS，哪些数字能用于上线验收？
 
 ## TL;DR
 
@@ -14,7 +14,7 @@
 
 ## 01. 同一条长请求，离线 Sweep 测阶段，线上服务还要交接 KV
 
-把 128 Ki-token 的请求拆成 124 Ki-token 已缓存前缀和 4 Ki-token 未缓存后缀。Prefill 需要处理后缀，Decode 需要持续读历史 KV。两条路径都要完成这些计算，差异出现在 Decode 从哪里拿到 KV。
+把这 131,072 个 token 拆成 126,976 个已缓存前缀 token（124K）和 4,096 个未缓存后缀 token（4K）。Prefill 需要处理后缀，Decode 需要持续读历史 KV。两条路径都要完成这些计算，差异出现在 Decode 从哪里拿到 KV。
 
 **离线 Sweep 在每次运行自己的 NORMAL Engine 内构造并复用前缀。生产 P/D 则把计算交给独立的 P、D 实例，验收还要覆盖交接和服务开销。**
 
@@ -43,7 +43,7 @@
 | Block/State Cache、Wide-EP、EPLB、DSpark | 生产 KV Store 和跨实例全局负载均衡 |
 | 高性能算子、离线 Benchmark、结构化输出 | 完整生产 Router、集群编排与故障恢复系统 |
 
-[benchmark.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/benchmark.py)先计算真实 Prefix KV，再调用 fork_seq()。以官方 128 Ki-token 上下文、4 Ki-token 未缓存后缀为例，124 Ki-token 前缀在本地生成；Scheduler 共享历史 Block，克隆可变 State，必要时复制未写满的尾块。Benchmark 将额外的 Prefill 请求设为 max_tokens=1，使其产生首 Token 后退出，剩余请求形成指定大小的 Decode Batch。
+[benchmark.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/benchmark.py)先计算真实 Prefix KV，再调用 fork_seq()。以官方 128K token 上下文、4K token 未缓存后缀为例，124K token 前缀在本地生成；Scheduler 共享历史 Block，克隆可变 State，必要时复制未写满的尾块。Benchmark 将额外的 Prefill 请求设为 max_tokens=1，使其产生首 Token 后退出，剩余请求形成指定大小的 Decode Batch。
 
 [Sweep 文档](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/README.md#sweeps-and-pareto-curves)分别使用 Ascend EP8 和 EP64 测 P、D，SM100 使用 EP4 和 EP64；每次运行都是一个 scale-up 域中的 NORMAL Engine。Prefill 吞吐来自稳态窗口内未缓存 Token 数，Decode 曲线由实测 SPS 和假定接受率换算。[绘图源码](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/sweep/plot_pareto.py#L58)设置固定 nextn=3、a=75%，每步期望输出 τ=1+3a=3.25，CP=1 时单卡吞吐为 SPS×并发×τ。
 
@@ -150,7 +150,7 @@ UDMA 主要降低权重重排成本，不代表每层 Token All-to-All 都由同
 
 ## 06. Prefill 流水让 CPU 后处理和下一步 Forward 重叠
 
-回到 4 Ki-token 的未缓存后缀。如果它被切成多个 Prefill Chunk，设备执行完第 N 步后，下一步是否得等 CPU 做完本轮后处理？这段等待在 Attention 与 MoE 变快之后更值得单独量。
+回到 4K token 的未缓存后缀。如果它被切成多个 Prefill Chunk，设备执行完第 N 步后，下一步是否得等 CPU 做完本轮后处理？这段等待在 Attention 与 MoE 变快之后更值得单独量。
 
 **DeepInfer 通过 Prefill In-flight、Target Sampling Graph 和小 Tensor 聚合，将一部分非模型计算开销从关键路径中移走。**
 
@@ -253,14 +253,14 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 
 950DT-PC16 的单卡收入约为 SM100 的 37.1%。如果 SLA、负载结构和收入均可比较，当 950DT-PC16 的每卡小时综合成本低于 SM100 的约 37.1% 时，收入/成本比可能占优；这一阈值并不是采购价格或利润率。TCO 应计入设备折旧、电力、网络、KV 存储、机房和运维。
 
-真实集群还受 P/D 供需约束。若每请求平均输入 L、输出 O，稳态请求率不能超过 min(Np×u×Qp/((1−h)×L), Nd×Qd/O)。供需模型按两侧共同可服务的请求率估算收入。HTML 提供两组可切换的示例，沿用开头 128 Ki-token 的输入规模。先预测哪一侧先满，再切换检查。两组场景均为教学假设。
+真实集群还受 P/D 供需约束。若每请求平均输入 L、输出 O，稳态请求率不能超过 min(Np×u×Qp/((1−h)×L), Nd×Qd/O)。供需模型按两侧共同可服务的请求率估算收入。HTML 提供两组可切换的示例，沿用开头 128K token 的输入规模。先预测哪一侧先满，再切换检查。两组场景均为教学假设。
 
 | 950DT-PC16 演示场景 | 输入 / 输出 Token | 先到容量上限 |
 | --- | --- | --- |
 | 长输入、短输出 | 131,072 / 256 | Prefill |
 | 相同输入、更长输出 | 131,072 / 2,048 | Decode |
 
-**WhyJ 分析**　真正接手这条长请求时，我会先复跑 4 Ki-token 后缀的阶段基线，再把它接入独立 P/D，记录首 Token、跨实例 KV 交接和后续输出速度。最后改变输入输出比例，观察满足同一 SLA 的吞吐能否保持。这样才能把 1201 的代码改动和选机、配卡的决定接起来。
+**WhyJ 分析**　真正接手这条长请求时，我会先复跑 4K token 后缀的阶段基线，再把它接入独立 P/D，记录首 Token、跨实例 KV 交接和后续输出速度。最后改变输入输出比例，观察满足同一 SLA 的吞吐能否保持。这样才能把 1201 的代码改动和选机、配卡的决定接起来。
 
 ## 附录：复现与待核验问题
 

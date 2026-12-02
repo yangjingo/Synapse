@@ -6,8 +6,8 @@
   <text x="26" y="32" fill="#57574E" font-size="12" font-weight="650" text-anchor="start">EXAMPLE REQUEST</text>
   <rect x="26" y="46" width="504" height="36" rx="4" fill="#EAF2ED" stroke="#567663"/>
   <rect x="530" y="46" width="164" height="36" rx="4" fill="#FAEADB" stroke="#A54B22"/>
-  <text x="40" y="69" fill="#567663" font-size="15" font-weight="600" text-anchor="start">124 Ki-token cached prefix</text>
-  <text x="612" y="69" fill="#A54B22" font-size="14" font-weight="600" text-anchor="middle">4 Ki-token suffix</text>
+  <text x="40" y="69" fill="#567663" font-size="15" font-weight="600" text-anchor="start">124K tokens · cached prefix</text>
+  <text x="612" y="69" fill="#A54B22" font-size="14" font-weight="600" text-anchor="middle">4K tokens · suffix</text>
   <text x="26" y="101" fill="#57574E" font-size="12" font-weight="400" text-anchor="start">Token segments shown schematically</text>
   <rect x="26" y="128" width="320" height="239" rx="6" fill="#F2F5F1" stroke="#C0C9BE"/>
   <rect x="374" y="128" width="320" height="239" rx="6" fill="#F7F3EC" stroke="#CBC3B6"/>
