@@ -1,27 +1,26 @@
-# DeepInfer 1201 再次开源：更新了什么，有什么值得关注？
+# DeepInfer 1201 优化了哪里，收益怎么测？
 
 *Why.J · Engineering Notes · 2026-12-02 · Draft*
 
-2026 年 12 月 1 日，DeepInfer 提交 7008148，进一步优化 DeepSeek-V4.1-Flash 在 Ascend 950 和 SM100 上的推理执行。本文从性能数据与测试口径出发，对照直接父版本，拆解算子、通信、负载均衡、Runtime、KV Cache 与部署的变化，最后讨论这些优化如何影响推理经济性。
+拿一条 128 Ki-token 的 DeepSeek-V4.1-Flash 请求做验收。离线 Benchmark 可以先在本地准备 124 Ki-token 的前缀，只测剩下 4 Ki-token 的 Prefill，再单独测 Decode。把请求放到真正的 P/D 服务里，还要把 KV 交给另一个实例。两条路径都能给出 TPS，哪些数字能用于上线验收？
 
 ## TL;DR
 
-DeepInfer 的 1201 更新主要解决已有推理架构在不同硬件上的执行效率问题。[本次 Commit](https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351)涉及 259 个文件，并更新了六个外部算子库 Submodule。
+**DeepInfer 1201 扩大了 Ascend 专用算子的覆盖，也改了权重搬运、调度和 KV 分配。离线 Sweep 能建立 Prefill 与 Decode 各自的基线，线上增益还需要在同配置的端到端请求中验证。**
 
-**DeepInfer 通过原生融合算子、硬件感知的数据搬运以及设备端运行时协调，进一步释放 Ascend 950 的推理性能。**
+- **先看一条请求。** 本地 Benchmark 复用真实前缀，生产 P/D 需要跨实例交接。两条路径的计时边界决定了 TPS 能回答什么。
+- **再看版本差异。** 以 2026 年 12 月 1 日提交的 7008148 和它的直接父版本 a679bb8 为基线，逐层追踪算子、通信、负载、Runtime 和 KV Cache。设备算子覆盖和依赖版本各有独立的源码证据。[1201 提交](https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351)
+- **最后看集群怎么配。** 把同样的阶段吞吐放回请求供需模型，观察输入变长或输出变长时哪一侧先满。生产披露的收入和同配置版本消融回答两个不同的问题。[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
 
-- DeepInfer 已经开源 P/D Engine 角色、调度器和阶段级 Benchmark，但完整生产 EPD 服务、KV Store 和全局负载均衡仍未完整开源。
-- DeepInfer 补齐 Mega Gate、Mega-MHC、FP8 Einsum Output、Fused Attention 和 Native DeepSelect 的 Ascend 路径，并升级 CANN 9.2 至 9.3。TileLang 编译器版本保持 0.1.15。
-- DeepInfer 引入 UDMA Expert Shuffle、可选 Buddy Allocator、1GB HugePage、Prefill In-flight 调度、Target Sampling Graph 和 MTP DP Sync。
-- DeepSeek 披露了新机型 950DT-PC16 UBL128 的性能及单卡收入。缓存复用与差异化计价将计算吞吐转化为收入，但收入不能直接代表利润或性价比。
+## 01. 同一条长请求，离线 Sweep 测阶段，线上服务还要交接 KV
 
-本文将源码变更、生产披露和工程推断分别标注。当前缺少本次 Commit 的同配置端到端消融，不能将线上性能全部归因于此次更新。
+把 128 Ki-token 的请求拆成 124 Ki-token 已缓存前缀和 4 Ki-token 未缓存后缀。Prefill 需要处理后缀，Decode 需要持续读历史 KV。两条路径都要完成这些计算，差异出现在 Decode 从哪里拿到 KV。
 
-## 01. DeepInfer 的独立 P/D 测试建立了阶段级性能基线
+**离线 Sweep 在每次运行自己的 NORMAL Engine 内构造并复用前缀。生产 P/D 则把计算交给独立的 P、D 实例，验收还要覆盖交接和服务开销。**
 
-DeepSeek 同时公布 Prefill、Decode 与单卡收入。如果读者不区分线上指标和离线 Pareto 曲线，就无法判断这些结果是否可以直接用于 PD 分离项目验收。
+![同一条长请求在本地 Sweep 内复用前缀，在生产 P/D 中跨实例交接 KV。](figures/figure-01-benchmark.svg)
 
-**DeepInfer 通过 NORMAL Engine 内的真实 KV 构造、可控请求规模和独立测量窗口测试 P/D，而无须先实现跨实例 KV Transfer。**
+*Figure 01: One request, two measurement boundaries.* 左图的 P、D 测量分别运行，每次使用一个 NORMAL Engine 和本地缓存。右图展示独立 P、D 之间需要跨实例交接 KV 的概念边界。[Benchmark 实现](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/benchmark.py)
 
 | 生产披露指标 | 950DT-PC16 UBL128 | SM100 |
 | --- | --- | --- |
@@ -50,15 +49,15 @@ DeepSeek 同时公布 Prefill、Decode 与单卡收入。如果读者不区分�
 
 共享 Prefix 降低物理 KV 占用，可能影响访存局部性；NORMAL 与独立 PE/CE 可能选用不同 Kernel。官方 Sweep 默认关闭动态 MTP 和专家周期重排，因此不单独证明 MTP DP Sync 或 UDMA 重排的收益。完整验收应建立 Kernel、NORMAL Stage、Dedicated Engine、KV Transfer 和在线 Serving 五级基线。
 
-![Figure 01: Stage measurement and PD deployment](figures/figure-01-benchmark.svg)
-
-*Figure 01: Stage measurement and PD deployment.* 官方 Benchmark 在同一个 NORMAL Engine 内完成阶段测量；真实 PD 服务需要跨实例交接。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/benchmark.py)
-
-## 02. 本次 Commit 将优化范围扩展至完整执行链路
+## 02. 五处代码改动沿请求路径展开
 
 [直接父版本 a679bb8](https://github.com/deepseek-ai/DeepInfer/commit/a679bb86ce36e883a98a97733492b686e5b9a08e)已经具备 CED/YOCO、DSpark、Wide-EP、EPLB、SWA Bounded Replay 和异步调度等机制。[1201 完整 Diff](https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351)显示新版本涉及 259 个变更文件。
 
-**DeepInfer 保留模型架构优势，并在算子、通信、负载、Runtime 和 KV Cache 五个实现维度继续降低执行成本。**
+**沿这条长请求向下看，算子执行、跨卡数据搬运、并行组调度、CPU 与设备协调、KV 访问都出现了代码变化。** 各项改动能降低多少耗时，需要逐项测量。
+
+![Figure 02: The 1201 optimization landscape](figures/figure-02-landscape.svg)
+
+*Figure 02: The 1201 optimization landscape.* 五个实现方向来自 Commit Diff；部署属于生产披露。 [Source](https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351)
 
 | 维度 | 上一版 | 1201 版本 | 属性 |
 | --- | --- | --- | --- |
@@ -72,11 +71,7 @@ DeepSeek 同时公布 Prefill、Decode 与单卡收入。如果读者不区分�
 
 本文将部署单列讨论，但部署披露不等同于本次 Commit 实现了完整 EPD。
 
-![Figure 02: The 1201 optimization landscape](figures/figure-02-landscape.svg)
-
-*Figure 02: The 1201 optimization landscape.* 五个实现方向来自 Commit Diff；部署属于生产披露。 [Source](https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351)
-
-## 03. 原生 Kernel 与 TileLang 共同释放 Ascend 的算子性能
+## 03. 同一个模型 Forward 会调用不同来源的 Ascend 算子
 
 当模型能够在 NPU 上运行后，中间结果物化、重复访存与 Kernel Launch 开销仍有优化空间。只看 CANN 版本号不能判断算子的实现来源。
 
@@ -117,11 +112,15 @@ DeepSeek 同时公布 Prefill、Decode 与单卡收入。如果读者不区分�
 
 *Figure 03: Kernel ownership across the software stack.* 专用库、TileKernels 与自定义 TileLang 分工不同；CANN 提供底层运行环境。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements.txt)
 
-## 04. UDMA 将通信优化扩展至专家权重重分布
+## 04. 每层搬 Token，周期性重排搬专家权重
 
-Wide-EP 的专家分布减少了单卡权重访问压力，但 Token Dispatch/Combine 每层发生，热点专家重排还需要跨卡移动模型权重。这两条数据路径的频率和成本不同。
+沿着一次 MoE Forward 看，Token 所在的 Rank 先发送激活，专家计算后再返回结果。运行一段时间后，如果热点专家需要重排，目标 Rank 还会从源 Rank 搬一份权重。要解释 UDMA 能省哪里的时间，先画清楚两次搬运。
 
 **DeepInfer 在继续升级 DeepEP-Ascend 的同时，新增基于 ACLSHMEM UDMA 的 Expert Weight Shuffle，以降低动态专家重排成本。**
+
+![左右对照 MoE 层的激活和输出传输，以及专家重排时方向相反的远端读请求与权重载荷。](figures/figure-04-communication.svg)
+
+*Figure 04: Token traffic and expert weight movement.* 左图的激活与专家输出随 MoE Forward 往返。右图的目标 Rank 发起远端读，权重从源 Rank 移到目标 Rank。[UDMA 实现](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/eplb/asc/udma_copy.cpp)
 
 | 通信类型 | 搬运对象 | 频率 | 实现 |
 | --- | --- | --- | --- |
@@ -133,11 +132,7 @@ Wide-EP 的专家分布减少了单卡权重访问压力，但 Token Dispatch/Co
 
 UDMA 主要降低权重重排成本，不代表每层 Token All-to-All 都由同一条 UDMA 路径加速。验证时应分别采集 Shuffle 延迟、重排期间的 Decode 长尾、Dispatch/Combine 耗时和实际链路带宽。
 
-![Figure 04: Token dispatch and expert weight shuffle](figures/figure-04-communication.svg)
-
-*Figure 04: Token dispatch and expert weight shuffle.* 每层的 Token 通信与周期性专家权重重排是两类独立路径；UDMA 此次针对后者。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/eplb/asc/udma_copy.cpp)
-
-## 05. DeepInfer 将负载均衡从局部专家扩展至并行组
+## 05. Decode 同步组要一起决定验证多少 Draft Token
 
 当不同 DP Rank 的请求数量、历史 KV 长度和 Draft 置信度不一致时，单个 Rank 的最优验证预算可能拖慢整个同步执行组。
 
@@ -153,11 +148,15 @@ UDMA 主要降低权重重排成本，不代表每层 Token All-to-All 都由同
 
 *Figure 05: Coordinating verification budgets.* 各 Rank 的局部预算可能造成同步等待；全局调度考虑期望收益与执行时间。本图非实测耗时。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/mtp_varlen.hpp)
 
-## 06. 异步 Runtime 将优化范围扩展至模型 Forward 前后
+## 06. Prefill 流水让 CPU 后处理和下一步 Forward 重叠
 
-当 Attention 与 MoE 执行加快后，CPU 调度、H2D Metadata、Sampling 和 Verification 的固定开销会占据更高比例。
+回到 4 Ki-token 的未缓存后缀。如果它被切成多个 Prefill Chunk，设备执行完第 N 步后，下一步是否得等 CPU 做完本轮后处理？这段等待在 Attention 与 MoE 变快之后更值得单独量。
 
 **DeepInfer 通过 Prefill In-flight、Target Sampling Graph 和小 Tensor 聚合，将一部分非模型计算开销从关键路径中移走。**
+
+![Figure 06: Overlapping CPU and device execution](figures/figure-06-runtime.svg)
+
+*Figure 06: Overlapping CPU and device execution.* 图中用 N 与 N+1 对齐 CPU 和设备上的工作。CPU 后处理 N 与设备执行 N+1 的重叠表示执行关系，图中长度为示意。[Scheduler 源码](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp)
 
 [Scheduler](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp)使用 total_inflight_tokens 计算有效已调度长度，提前为下一个 Prefill Chunk 预留 KV，并在取消时先处理尚未完成的写入。官方 Q&A 描述的流水为 schedule(N+1) → launch_forward(N+1) → post_process(N) → launch_sample(N+1)，CPU 后处理与下一步 Forward 重叠。PROMPT Engine 默认关闭 ZOS，是否开启仍取决于配置。
 
@@ -165,15 +164,15 @@ UDMA 主要降低权重重排成本，不代表每层 Token All-to-All 都由同
 
 CP Metadata Fusion、确定性采样和 VE 下采样优化也属于端到端执行能力的完善。确定性推理是正确性能力，不能直接计为性能提升。验证时需关注 Device Idle Ratio、CPU Launch Gap、Graph Memory、TTFT 和 TPOT，并在真实角色配置下测量。
 
-![Figure 06: Overlapping CPU and device execution](figures/figure-06-runtime.svg)
+## 07. KV Block ID 和设备大页由不同的分配层决定
 
-*Figure 06: Overlapping CPU and device execution.* Prefill ZOS 使当前步后处理与下一步 Forward 重叠；横向长度仅表示相对顺序。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp)
-
-## 07. KV Cache 管理从逻辑块分配扩展至物理访存效率
-
-DeepSeek-V4.1 已经依靠压缩与 CED/YOCO 减少历史 KV 的工作量，但分配、地址映射和缓存读写仍会影响实际执行速度。
+这条请求处理后缀时仍要为新增 KV 分配空间。Scheduler 看到的是可用 Block ID，设备分配器处理的是承载这些数据的内存。追踪这两层，才能知道该看 Block ID 的分布，还是大页分配和访问的结果。
 
 **DeepInfer 在已有 Block/State Cache 机制之上新增 1GB HugePage 和可选 Buddy Allocator，并强化 KV 读写与量化 Kernel。**
+
+![相同的 Block ID 量尺显示 Free List 和 Buddy 的示例分配，设备 KV 内存的大页策略列在下方。](figures/figure-07-kv.svg)
+
+*Figure 07: Logical blocks and physical pages.* 上半图共享同一组示例 Block ID，Buddy 在可用时倾向于分配连续 ID。下半图展示设备为 KV 内存选择的大页策略。[Block Allocator 源码](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/block_allocator.cpp)
 
 [asc_utils.cpp](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/asc_utils.cpp)将 KV Cache 的分配改为 ACL_MEM_MALLOC_HUGE1G_ONLY，并按 1 GiB 请求对齐。普通分配仍使用 HugePage First 和 4 KiB 请求对齐。大页可能减轻地址映射与 TLB 压力，但也可能产生对齐浪费和分配失败，不能从代码直接得出性能百分比。
 
@@ -183,11 +182,7 @@ DeepSeek-V4.1 已经依靠压缩与 CED/YOCO 减少历史 KV 的工作量，但�
 
 对于 PD 服务验收，应分别观察逻辑块分配、1 GiB 大页成功率、KV 访问带宽、跨实例 Block/State 传输、缓存命中率及恢复正确性。
 
-![Figure 07: Logical blocks and physical pages](figures/figure-07-kv.svg)
-
-*Figure 07: Logical blocks and physical pages.* Buddy 的逻辑块策略与 ACL 大页映射属于不同层次，图示不代表已测量的显存节省。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/block_allocator.cpp)
-
-## 08. PD 分离使不同负载可以选择不同的并行规模与机型
+## 08. P/D 并行组大小和集群卡数配比回答不同问题
 
 Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Token，而 Decode 在小步迭代中频繁访问专家权重和 KV。两者需要分别考虑设备容量、计算、带宽和互联。
 
@@ -201,7 +196,7 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 
 *Figure 08: Independent P/D deployment choices.* 并行规模依据官方部署原则；PC16 是作者确认的新 950 机型，图中不指定 P/D 物理机型归属。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
 
-## 09. 本次优化收敛为四类系统效率问题
+## 09. 用同配置 A/B 验证每一类收益
 
 如果将本次更新逐项写成 Changelog，读者很难理解各项技术之间的共同目标。前述源码可以归纳为四种不同的系统效率优化。
 
@@ -214,15 +209,24 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 | Move Less / Faster | HugePage、Buddy、UDMA、Batched Copy | 硬件感知的访存与传输 |
 | Overlap / Coordinate | Prefill ZOS、Sampling Graph、MTP DP Sync | 异步流水与全局协调 |
 
-确定性推理与视觉编码优化补足生产能力。后续实验应固定 checkpoint、硬件、并行配置、负载和缓存条件，对父版本和当前版本做逐项 A/B；不把生产架构披露与 Commit 增量混为一谈。
+确定性推理与视觉编码优化也补足了生产能力。为了测这次更新带来的性能变化，可以从同一条请求扩展到一组固定负载。两版使用同一 checkpoint、硬件、P/D 配置、请求长度分布和缓存状态。先对比阶段用时，再跑完整服务，检查收益能否在同一延迟目标下转为实际完成的请求。
+
+| 要验证的问题 | 优先记录的证据 |
+| --- | --- |
+| 融合算子是否减少中间读写和启动开销？ | Kernel 耗时、HBM 流量，以及同一阶段的端到端用时。 |
+| UDMA 是否降低专家重排对在线请求的影响？ | Weight Shuffle 耗时、每层 Dispatch/Combine 耗时，以及重排期间的 Decode 长尾。 |
+| 流水是否真正缩短等待？ | CPU Launch Gap、设备空闲区间，以及同一负载的 TTFT 和 TPOT。 |
+| 阶段收益能否穿过生产 P/D 边界？ | 交接耗时、恢复正确性，以及同一 SLA 下的请求 Goodput。 |
+
+这些对照说明本次更新还需要哪些实验。段落中提到的生产指标保留其原有披露和复算口径。
 
 ![Figure 09: Four system efficiency levers](figures/figure-09-summary.svg)
 
 *Figure 09: Four system efficiency levers.* 已有模型机制负责减少计算；本次增量主要改善后三类系统效率。 [Source](https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351)
 
-## 10. DeepSeek 将有效 Token 产出转化为收入，但性价比仍取决于成本
+## 10. 同样的单卡 TPS，输入和输出长度会改变 P/D 瓶颈
 
-回到文章开头：为什么 950DT-PC16 的 26,030 Prefill TPS 和 7,409 Decode TPS 可以对应约 $17.6/card/hour？答案需要结合缓存命中、利用率、计价和 P:D 资源比例。
+回到 950DT-PC16 的 26,030 Prefill TPS 和 7,409 Decode TPS。先用缓存命中、利用率、计价和 P:D 卡数复算披露的约 $17.6/card-hour。再固定设备吞吐，只改请求的输入或输出长度，看哪一侧先到容量上限。
 
 **单卡收入衡量设备产生的计费 Token 价值，而真实部署性价比还必须比较满足 SLA 的 Goodput 与包含存储、网络、电力等成本的 TCO。**
 
@@ -236,6 +240,10 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 
 代入 Qd=7,409、r=1.24，得到 Rp≈127.01 元/h、Rd≈106.69 元/h、Rcard≈117.94 元/h。采用截图讨论中的汇率 6.7 元/USD，得到约 $17.6。SM100 采用 Qp=77,740、Qd=17,840、r=1，其他参数同口径复算，得到约 318.12 元/h，即 $47.5。[官方 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)确认最终两组美元收入；输入价格及其他截图参数仍需补入原始披露证据。
 
+![Figure 10: From throughput to revenue](figures/figure-10-economics.svg)
+
+*Figure 10: From throughput to revenue.* 图把 P、D 单卡小时收入按卡数加权。输入采用原稿中的闲时价格与利用率假设，最终美元收入可在部署 Q&A 核对。[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
+
 | 比较指标 | 950DT-PC16 | SM100 |
 | --- | --- | --- |
 | 未缓存 Prefill 吞吐 | 26.03K | 77.74K |
@@ -245,13 +253,14 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 
 950DT-PC16 的单卡收入约为 SM100 的 37.1%。如果 SLA、负载结构和收入均可比较，当 950DT-PC16 的每卡小时综合成本低于 SM100 的约 37.1% 时，收入/成本比可能占优；这一阈值并不是采购价格或利润率。TCO 应计入设备折旧、电力、网络、KV 存储、机房和运维。
 
-真实集群还受 P/D 供需约束。若每请求平均输入 L、输出 O，稳态请求率不能超过 min(Np×u×Qp/((1−h)×L), Nd×Qd/O)。实际收入应基于共同可服务的请求率，而非任意改变 P:D 后假定两侧始终满载。下方图仅复算披露口径，HTML 的交互模型还提供供需约束视角。
+真实集群还受 P/D 供需约束。若每请求平均输入 L、输出 O，稳态请求率不能超过 min(Np×u×Qp/((1−h)×L), Nd×Qd/O)。供需模型按两侧共同可服务的请求率估算收入。HTML 提供两组可切换的示例，沿用开头 128 Ki-token 的输入规模。先预测哪一侧先满，再切换检查。两组场景均为教学假设。
 
-YJ's Opinion：推理系统的竞争需要从单卡 TPS 回到单位成本下的有效服务产出。DeepInfer 1201 值得关注的原因，是源码展示了模型、Kernel、通信、调度和 KV 管理如何共同参与这个目标，而不是单独某一项算子有多快。
+| 950DT-PC16 演示场景 | 输入 / 输出 Token | 先到容量上限 |
+| --- | --- | --- |
+| 长输入、短输出 | 131,072 / 256 | Prefill |
+| 相同输入、更长输出 | 131,072 / 2,048 | Decode |
 
-![Figure 10: From throughput to revenue](figures/figure-10-economics.svg)
-
-*Figure 10: From throughput to revenue.* 图按披露截图的闲时价格和利用率进行复算；官方 Q&A 确认最终美元收入。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
+**WhyJ 分析**　真正接手这条长请求时，我会先复跑 4 Ki-token 后缀的阶段基线，再把它接入独立 P/D，记录首 Token、跨实例 KV 交接和后续输出速度。最后改变输入输出比例，观察满足同一 SLA 的吞吐能否保持。这样才能把 1201 的代码改动和选机、配卡的决定接起来。
 
 ## 附录：复现与待核验问题
 

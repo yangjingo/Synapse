@@ -1,1 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 390" role="img" style="display:block;width:100%;height:auto;font-family:Inter,Segoe UI,sans-serif"><title>kv</title><defs><marker id="arr-kv" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L6 4L0 8" fill="none" stroke="#99998F" stroke-width="1.2"/></marker></defs><rect width="700" height="390" rx="5" fill="#EEEDE4"/><rect x="22" y="22" width="656" height="346" rx="4" fill="#F9F8F3"/><text x="55" y="51" text-anchor="start" font-size="15" font-weight="600" fill="#41413B">Logical blocks</text><rect x="55" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="76.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B0</text><rect x="104" y="70" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="125.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B1</text><rect x="153" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="174.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B2</text><rect x="202" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="223.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B3</text><rect x="251" y="70" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="272.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B4</text><rect x="300" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="321.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B5</text><rect x="349" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="370.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B6</text><rect x="398" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="419.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B7</text><rect x="447" y="70" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="468.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B8</text><rect x="496" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="517.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B9</text><rect x="545" y="70" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="566.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B10</text><rect x="594" y="70" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="615.5" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B11</text><text x="55" y="142" text-anchor="start" font-size="14" font-weight="600" fill="#41413B">Buddy allocation · contiguous IDs when possible</text><rect x="55" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="76.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B0</text><rect x="104" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="125.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B1</text><rect x="153" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="174.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B2</text><rect x="202" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="223.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B3</text><rect x="251" y="157" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="272.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B4</text><rect x="300" y="157" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="321.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B5</text><rect x="349" y="157" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="370.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B6</text><rect x="398" y="157" width="43" height="36" rx="4" fill="#DCE5D8" stroke="#99998F" stroke-width="1"/><text x="419.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B7</text><rect x="447" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="468.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B8</text><rect x="496" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="517.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B9</text><rect x="545" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="566.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B10</text><rect x="594" y="157" width="43" height="36" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="615.5" y="180" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">B11</text><text x="55" y="231" text-anchor="start" font-size="15" font-weight="600" fill="#41413B">Physical allocation</text><rect x="55" y="248" width="280" height="70" rx="4" fill="#EDEDE4" stroke="#99998F" stroke-width="1"/><text x="195" y="278" text-anchor="middle" font-size="14" font-weight="600" fill="#41413B">Previous allocation</text><text x="195" y="298" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">HugePage First</text><rect x="365" y="248" width="280" height="70" rx="4" fill="#E5CDBC" stroke="#99998F" stroke-width="1"/><text x="505" y="278" text-anchor="middle" font-size="14" font-weight="600" fill="#41413B">KV allocation</text><text x="505" y="298" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">1 GiB HugePage Only</text><path d="M335 283L365 283" fill="none" stroke="#99998F" stroke-width="1.5" marker-end="url(#arr-kv)"/><text x="350" y="347" text-anchor="middle" font-size="12" font-weight="400" fill="#41413B">Logical allocation and physical pages are distinct</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" font-family="system-ui, sans-serif">
+  <title>Logical blocks and physical pages</title>
+  <desc>The upper rows compare example logical block allocations using a shared index. The lower row compares the ACL allocation mode for the buffer that backs KV.</desc>
+  <rect x="0" y="0" width="720" height="405" rx="0" fill="#FAFAF7" stroke="none"/>
+  <text x="26" y="34" fill="#252521" font-size="20" font-weight="650" text-anchor="start">Logical allocation</text>
+  <text x="26" y="62" fill="#57574E" font-size="14" font-weight="400" text-anchor="start">One request receives four blocks in this example.</text>
+  <text x="26" y="129" fill="#252521" font-size="15" font-weight="650" text-anchor="start">Free List</text>
+  <text x="26" y="149" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Default</text>
+  <text x="26" y="189" fill="#252521" font-size="15" font-weight="650" text-anchor="start">Buddy</text>
+  <text x="26" y="209" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Optional</text>
+  <text x="174" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B0</text>
+  <rect x="155" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="155" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="219" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B1</text>
+  <rect x="200" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="219" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="200" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="264" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B2</text>
+  <rect x="245" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="245" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="309" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B3</text>
+  <rect x="290" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="309" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="290" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="354" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B4</text>
+  <rect x="335" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="335" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="354" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="399" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B5</text>
+  <rect x="380" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="380" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="399" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="444" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B6</text>
+  <rect x="425" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="425" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="444" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="489" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B7</text>
+  <rect x="470" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="470" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="489" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="534" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B8</text>
+  <rect x="515" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="534" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="515" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="579" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B9</text>
+  <rect x="560" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="560" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="624" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B10</text>
+  <rect x="605" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="624" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="605" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="669" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B11</text>
+  <rect x="650" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="650" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <path d="M26 236 H694" fill="none" stroke="#C7C2B9" stroke-width="1.7"/>
+  <text x="26" y="271" fill="#252521" font-size="20" font-weight="650" text-anchor="start">Device memory allocation</text>
+  <text x="26" y="297" fill="#57574E" font-size="14" font-weight="400" text-anchor="start">The ACL allocation mode applies to the memory backing the cache.</text>
+  <rect x="26" y="319" width="320" height="59" rx="6" fill="#F2F5F1" stroke="#C0C9BE"/>
+  <rect x="374" y="319" width="320" height="59" rx="6" fill="#F7F3EC" stroke="#CBC3B6"/>
+  <text x="43" y="342" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Previous mode</text>
+  <text x="43" y="363" fill="#252521" font-size="15" font-weight="650" text-anchor="start">HugePage First</text>
+  <text x="391" y="342" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">1201 KV allocation</text>
+  <text x="391" y="363" fill="#A54B22" font-size="15" font-weight="650" text-anchor="start">1 GiB HugePage Only</text>
+</svg>
