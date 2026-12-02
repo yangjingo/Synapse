@@ -6,11 +6,16 @@
 
 ## TL;DR
 
-**DeepInfer 1201 扩大了 Ascend 专用算子的覆盖，也改了权重搬运、调度和 KV 分配。离线 Sweep 能建立 Prefill 与 Decode 各自的基线，线上增益还需要在同配置的端到端请求中验证。**
+DeepInfer 的 1201 更新主要解决已有推理架构在不同硬件上的执行效率问题。[本次 Commit](https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351)涉及 259 个文件，并更新了六个外部算子库 Submodule。
 
-- **先看一条请求。** 本地 Benchmark 复用真实前缀，生产 P/D 需要跨实例交接。两条路径的计时边界决定了 TPS 能回答什么。
-- **再看版本差异。** 以 2026 年 12 月 1 日提交的 7008148 和它的直接父版本 a679bb8 为基线，逐层追踪算子、通信、负载、Runtime 和 KV Cache。设备算子覆盖和依赖版本各有独立的源码证据。[1201 提交](https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351)
-- **最后看集群怎么配。** 把同样的阶段吞吐放回请求供需模型，观察输入变长或输出变长时哪一侧先满。生产披露的收入和同配置版本消融回答两个不同的问题。[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
+**DeepInfer 通过原生融合算子、硬件感知的数据搬运以及设备端运行时协调，进一步释放 Ascend 950 的推理性能。**
+
+- DeepInfer 已经开源 P/D Engine 角色、调度器和阶段级 Benchmark，但完整生产 EPD 服务、KV Store 和全局负载均衡仍未完整开源。
+- DeepInfer 补齐 Mega Gate、Mega-MHC、FP8 Einsum Output、Fused Attention 和 Native DeepSelect 的 Ascend 路径，并升级 CANN 9.2 至 9.3。TileLang 编译器版本保持 0.1.15。
+- DeepInfer 引入 UDMA Expert Shuffle、可选 Buddy Allocator、1GB HugePage、Prefill In-flight 调度、Target Sampling Graph 和 MTP DP Sync。
+- DeepSeek 披露了新机型 950DT-PC16 UBL128 的性能及单卡收入。缓存复用与差异化计价将计算吞吐转化为收入，但收入不能直接代表利润或性价比。
+
+本文将源码变更、生产披露和工程推断分别标注。当前缺少本次 Commit 的同配置端到端消融，不能将线上性能全部归因于此次更新。
 
 ## 01. 同一条长请求，离线 Sweep 测阶段，线上服务还要交接 KV
 
@@ -71,22 +76,25 @@
 
 本文将部署单列讨论，但部署披露不等同于本次 Commit 实现了完整 EPD。
 
-## 03. 同一个模型 Forward 会调用不同来源的 Ascend 算子
+## 03. 顺着调用点查 Ascend 算子的实现来源
 
-当模型能够在 NPU 上运行后，中间结果物化、重复访存与 Kernel Launch 开销仍有优化空间。只看 CANN 版本号不能判断算子的实现来源。
+上一节定位了算子这层改动。现在放大到 MoE 路由。hidden states 到达 Gate 时，谁计算专家得分，谁返回给后续 Dispatch？
 
-**DeepInfer 通过原生专用 Kernel 追求计算上限，通过 TileKernels 复用公共算子，并使用自定义 TileLang Kernel 处理引擎强耦合的运行时工作。**
+**`mlp.py` 把 hidden states 和 Gate 权重交给 DeepGEMM 的 `bf16_mega_gate`，拿到 Top-K 专家 ID 和权重。沿同样的方法，也能定位 Attention、RMSNorm 和引擎准备阶段调用的实现。**
 
-| 依赖 | 上一版 | 1201 |
-| --- | --- | --- |
-| CANN | 9.2 | 9.3 |
-| torch-npu | 2.13.0rc1 | 2.13.0 |
-| PyTorch CPU | 2.13.0+cpu | 2.13.0+cpu |
-| TileLang | 0.1.15 | 0.1.15 |
-| TileKernels | 2.1.0 | Git 370fc7f |
-| Triton（Ascend） | 未显式声明 | 3.7.1 |
+![按调用点对照 DeepGEMM-Ascend、FlashMLA、TileKernels 和 DeepInfer 自定义 TileLang。](figures/figure-03-kernel.svg)
 
-[Ascend requirements](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements-ascend.txt)及[公共 requirements](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements.txt)支持依赖对比。CANN 9.3 是新运行环境要求；现有证据没有证明以下融合 Kernel 是 CANN 内置 ACLNN 算子，也没有证明它们均首次依赖 9.3。
+*Figure 03: Where DeepInfer gets its Ascend kernels.* 每行给出一个独立的调用例子。底栏给出 Ascend 的运行环境。[MoE Gate 调用点](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py)
+
+把前两行对照起来看。MoE Gate 返回专家选择和权重，后续需要把 token 激活送去对应 Rank。Attention backend 则把查询和已有 KV 交给 FlashMLA。RMSNorm 依据 FP8 参数选择普通 Norm 或 Norm 加 Cast。读到这里，就能沿调用点找到实际实现，并在 Profile 中检查当前配置走到了哪条路径。
+
+[DeepGEMM-Ascend Diff](https://github.com/deepseek-ai/DeepGEMM-Ascend/compare/3a35326271b069b8b5bf1a754435acd6cc91575b...fd5d22d85e17d6b47bab5587a53cde4a7c3c7cf7)新增 mega_gate、mega_mhc API 和 JIT Kernel。[mlp.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py)移除 Mega Gate 的 GPU 限制，调用 deep_gemm.bf16_mega_gate；[hc.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/hc.py)移除 Mega-MHC 的 GPU 限制，但保留 hc_mult 与维度条件。Mega Gate 将专家打分和路由相关计算融合；Mega-MHC 则减少多路残差的中间计算与搬运。[attn.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/attn.py)在量化粒度为 32 且不需要 clamp 时允许 FP8 Einsum 输出，减少后续转换；具体命中率取决于实际模型配置。
+
+[FlashMLA Diff](https://github.com/deepseek-ai/FlashMLA/compare/2e5429fc5653bab6e081f09477126f731882a6a9...bfba1fdfafc28fd9eb9b8e91319033976339940c)新增多个 64/128 Head、FP4、Norm 与 Sink 的组合，[Attention backend](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/attention_backend.py)调用 sparse prefill、带 KV cache 的 Attention 和融合路径。[DeepSelect Diff](https://github.com/deepseek-ai/DeepSelect/compare/bfa4507d935f17ebfc3d0f00ff7d3c9a4d0e5c18...e90f113014a2b8ad49082ecc4829c4511b1e9c13)新增 BF16/FP32 原生 Ascend Kernel，同时 DeepInfer 删除 npu_ops/deep_select.py 的旧适配层；TopK 可以用于 Sparse Indexer 等选择任务，不能只归入 Sampling。
+
+[layernorm.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/layernorm.py)改用 TileKernels 的 norm_forward 和 norm_forward_and_per_token_cast，内部 norm.py 与 rstd_1ulp.py 被删除。[TileKernels 固定版本](https://github.com/deepseek-ai/TileKernels/tree/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18)负责公共 Norm、Cast、Quant 与 mHC 子算子。[自定义 Ascend TileLang 目录](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/tilelang_ops/asc)则新增 cp_compress_plan.py、prepare_cp_prefill_metadata.py、prepare_verification_input.py、eplb_schedule.py、update_eplb_step.py、prepare_prefill_ngram.py，并重构 KV Store、Sampler、Random Sampling、Fused Transform 等实现。
+
+**1201 的算子与运行时改动**
 
 | 算子 | 实际实现来源 | 本次变化 |
 | --- | --- | --- |
@@ -100,17 +108,20 @@
 | Expert Weight Shuffle | Ascend C + ACLSHMEM | 新增 UDMA 路径 |
 | 1GB HugePage | CANN ACL Runtime | 新增集成 |
 
-[DeepGEMM-Ascend Diff](https://github.com/deepseek-ai/DeepGEMM-Ascend/compare/3a35326271b069b8b5bf1a754435acd6cc91575b...fd5d22d85e17d6b47bab5587a53cde4a7c3c7cf7)新增 mega_gate、mega_mhc API 和 JIT Kernel。[mlp.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py)移除 Mega Gate 的 GPU 限制，调用 deep_gemm.bf16_mega_gate；[hc.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/hc.py)移除 Mega-MHC 的 GPU 限制，但保留 hc_mult 与维度条件。Mega Gate 将专家打分和路由相关计算融合；Mega-MHC 则减少多路残差的中间计算与搬运。[attn.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/attn.py)在量化粒度为 32 且不需要 clamp 时允许 FP8 Einsum 输出，减少后续转换；具体命中率取决于实际模型配置。
+**依赖版本**
 
-[FlashMLA Diff](https://github.com/deepseek-ai/FlashMLA/compare/2e5429fc5653bab6e081f09477126f731882a6a9...bfba1fdfafc28fd9eb9b8e91319033976339940c)新增多个 64/128 Head、FP4、Norm 与 Sink 的组合，DeepInfer 通过 flash_mla_sparse_fwd、flash_mla_with_kvcache 与 fused_norm_rope_attn_rope_cast 组织 Attention。[DeepSelect Diff](https://github.com/deepseek-ai/DeepSelect/compare/bfa4507d935f17ebfc3d0f00ff7d3c9a4d0e5c18...e90f113014a2b8ad49082ecc4829c4511b1e9c13)新增 BF16/FP32 原生 Ascend Kernel，同时 DeepInfer 删除 npu_ops/deep_select.py 的旧适配层；TopK 可以用于 Sparse Indexer 等选择任务，不能只归入 Sampling。
+| 依赖 | 上一版 | 1201 |
+| --- | --- | --- |
+| CANN | 9.2 | 9.3 |
+| torch-npu | 2.13.0rc1 | 2.13.0 |
+| PyTorch CPU | 2.13.0+cpu | 2.13.0+cpu |
+| TileLang | 0.1.15 | 0.1.15 |
+| TileKernels | 2.1.0 | Git 370fc7f |
+| Triton（Ascend） | 未显式声明 | 3.7.1 |
 
-[layernorm.py](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/layernorm.py)改用 TileKernels 的 norm_forward 和 norm_forward_and_per_token_cast，内部 norm.py 与 rstd_1ulp.py 被删除。[TileKernels 固定版本](https://github.com/deepseek-ai/TileKernels/tree/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18)负责公共 Norm、Cast、Quant 与 mHC 子算子。[自定义 Ascend TileLang 目录](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/tilelang_ops/asc)则新增 cp_compress_plan.py、prepare_cp_prefill_metadata.py、prepare_verification_input.py、eplb_schedule.py、update_eplb_step.py、prepare_prefill_ngram.py，并重构 KV Store、Sampler、Random Sampling、Fused Transform 等实现。
+[Ascend requirements](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements-ascend.txt)和[公共 requirements](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements.txt)给出了依赖版本。CANN 9.3 提供这一版的运行环境，融合算子的实现归属要回到各自的调用点和库版本核对。
 
-这类优化应通过 Kernel Latency、HBM Traffic、Cube/Vector 利用率和端到端 Profile 交叉验证。仅升级 CANN 而固定外部算子库的实验仍缺失。
-
-![Figure 03: Kernel ownership across the software stack](figures/figure-03-kernel.svg)
-
-*Figure 03: Kernel ownership across the software stack.* 专用库、TileKernels 与自定义 TileLang 分工不同；CANN 提供底层运行环境。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements.txt)
+验证时先确认路径实际启用，再比较 Kernel 耗时、HBM 流量和阶段用时。要测 CANN 版本本身的收益，还需要保持外部算子库与其他配置一致。
 
 ## 04. 每层搬 Token，周期性重排搬专家权重
 
@@ -150,19 +161,19 @@ UDMA 主要降低权重重排成本，不代表每层 Token All-to-All 都由同
 
 ## 06. Prefill 流水让 CPU 后处理和下一步 Forward 重叠
 
-回到 4K token 的未缓存后缀。如果它被切成多个 Prefill Chunk，设备执行完第 N 步后，下一步是否得等 CPU 做完本轮后处理？这段等待在 Attention 与 MoE 变快之后更值得单独量。
+回到这条请求的 4K 未缓存后缀。如果调度器把它分成多个 Prefill Chunk，设备完成第 N 步后，下一步 Forward 要等 CPU 把本轮结果处理完吗？
 
-**DeepInfer 通过 Prefill In-flight、Target Sampling Graph 和小 Tensor 聚合，将一部分非模型计算开销从关键路径中移走。**
+**启用异步调度（ZOS）后，CPU 可以提前安排 N+1。N 步的设备结果就绪后，CPU 处理 N 的结果时，设备已经可以执行 N+1 的 Forward。**
 
-![Figure 06: Overlapping CPU and device execution](figures/figure-06-runtime.svg)
+![上下对齐同一组 CPU 与设备泳道，比较串行调度的空档和 ZOS 中 N 与 N+1 的重叠。](figures/figure-06-runtime.svg)
 
-*Figure 06: Overlapping CPU and device execution.* 图中用 N 与 N+1 对齐 CPU 和设备上的工作。CPU 后处理 N 与设备执行 N+1 的重叠表示执行关系，图中长度为示意。[Scheduler 源码](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp)
+*Figure 06: Prefill execution with and without ZOS.* 两组泳道以第 N 步采样结束为对照。上图设备等待 CPU 后处理和下一次调度，下图高亮 CPU 后处理与设备执行的重叠区间。横向长度为示意。[官方调度说明](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#asynchronous-scheduling-zero-overhead-batch-scheduler)
 
-[Scheduler](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp)使用 total_inflight_tokens 计算有效已调度长度，提前为下一个 Prefill Chunk 预留 KV，并在取消时先处理尚未完成的写入。官方 Q&A 描述的流水为 schedule(N+1) → launch_forward(N+1) → post_process(N) → launch_sample(N+1)，CPU 后处理与下一步 Forward 重叠。PROMPT Engine 默认关闭 ZOS，是否开启仍取决于配置。
+让这两个 Chunk 提前排队，需要 [Scheduler](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp) 把 `total_inflight_tokens` 计入有效已调度长度，并提前为后续 Chunk 预留 KV。若请求取消，Scheduler 先处理未完成的 KV 写入。PROMPT Engine 默认关闭 ZOS，复跑前要核对实际角色配置。
 
 [Target Sampling Graph](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/worker/target_sampling_cuda_graph_runner.py)捕获目标模型的归一化、矩阵乘法、mask 与 verification；Main、Target Sampling 和 DFlash 共用 Graph Memory Pool，并按顺序 replay。[copy_streams.cpp](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/copy_streams.cpp)将符合条件且不超过 64 KiB 的小 Tensor 聚合至 pinned staging buffer，共享 Device Allocation，以 Event 约束消费者；大 Tensor 不经过这层 staging。NVIDIA D2D 支持 cuMemcpyBatchAsync，Ascend 仍循环提交 aclrtMemcpyAsync。
 
-CP Metadata Fusion、确定性采样和 VE 下采样优化也属于端到端执行能力的完善。确定性推理是正确性能力，不能直接计为性能提升。验证时需关注 Device Idle Ratio、CPU Launch Gap、Graph Memory、TTFT 和 TPOT，并在真实角色配置下测量。
+要验证图中空档是否缩短，先对齐同一负载下的 CPU Launch Gap 和设备空闲区间，再看 TTFT、TPOT 是否跟着变。Sampling Graph 还需要检查 Graph Memory。CP Metadata Fusion、确定性采样和 VE 下采样属于这版的其他改动，各自按对应路径验证。
 
 ## 07. KV Block ID 和设备大页由不同的分配层决定
 
@@ -182,19 +193,19 @@ CP Metadata Fusion、确定性采样和 VE 下采样优化也属于端到端执�
 
 对于 PD 服务验收，应分别观察逻辑块分配、1 GiB 大页成功率、KV 访问带宽、跨实例 Block/State 传输、缓存命中率及恢复正确性。
 
-## 08. P/D 并行组大小和集群卡数配比回答不同问题
+## 08. 950DT-PC16 的 P/D 配置有两种尺度
 
-Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Token，而 Decode 在小步迭代中频繁访问专家权重和 KV。两者需要分别考虑设备容量、计算、带宽和互联。
+Prefill 在单步内处理大量 token，Decode 则在小步迭代中频繁读取专家权重和 KV。即使采用同一机型，两阶段也可以使用不同大小的并行组。
 
-**PD 分离将资源配置从单一实例的折中，扩展为按阶段选择并行策略、机型和资源配比的优化问题。**
+**950DT-PC16 是一款完整的 Ascend 950 整机。P/D 分离按请求阶段分配同一机型的资源。EP/DP 决定一个并行组的规模，P:D 卡数比决定整个集群把多少卡分给各阶段。**
 
-[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)说明生产 Prefill 推荐 EP2–8/DP2–8，Decode 推荐 EP64–128/DP64–128；官方离线 Ascend P8/D64 只是不同测试运行。生产披露名称为 950DT-PC16 UBL128；根据作者确认，PC16 是 Ascend 950 系列的新机型，而非独立芯片型号。当前材料未证实 P、D 分别使用哪种机型、PC16 的内部物理拓扑或 UBL128 的具体布线，本文不把这些假设写成事实。
+![同一 950DT-PC16 整机型号下，Prefill 和 Decode 的并行组推荐值，以及集群一级的 P:D 卡数复算假设。](figures/figure-08-deployment.svg)
 
-卡数配比 P:D=1.24:1 与 EP8/EP64 是两类不同参数：前者是集群资源数量的比例，后者是单个并行组的规模。后续需要结合真实工作负载、P/D 供需、KV Transfer 和机型成本来评估异构部署的价值。
+*Figure 08: Two sizing decisions on the same machine model.* 上半图列出官方推荐的 P/D 并行组规模。下半图的 1.24:1 是收入复算采用的集群卡数比。[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
 
-![Figure 08: Independent P/D deployment choices](figures/figure-08-deployment.svg)
+[部署 Q&A](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)建议 Prefill 用 EP2–8 / DP2–8，Decode 用 EP64–128 / DP64–128。官方离线 Sweep 则分别用 EP8、EP64 测这两个阶段。两次离线测试的并行规模说明每组有多大；按生产负载配卡时，还要根据输入长度、输出长度、命中率和 KV 交接耗时决定各阶段的资源量。
 
-*Figure 08: Independent P/D deployment choices.* 并行规模依据官方部署原则；PC16 是作者确认的新 950 机型，图中不指定 P/D 物理机型归属。 [Source](https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md)
+DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径由作者确认。UBL128 的物理拓扑和具体布线仍待核对。
 
 ## 09. 用同配置 A/B 验证每一类收益
 
@@ -260,7 +271,7 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 | 长输入、短输出 | 131,072 / 256 | Prefill |
 | 相同输入、更长输出 | 131,072 / 2,048 | Decode |
 
-**WhyJ 分析**　真正接手这条长请求时，我会先复跑 4K token 后缀的阶段基线，再把它接入独立 P/D，记录首 Token、跨实例 KV 交接和后续输出速度。最后改变输入输出比例，观察满足同一 SLA 的吞吐能否保持。这样才能把 1201 的代码改动和选机、配卡的决定接起来。
+**WhyJ 分析**　真正接手这条长请求时，我会先复跑 4K token 后缀的阶段基线，再把它接入独立 P/D，记录首 Token、跨实例 KV 交接和后续输出速度。最后改变输入输出比例，观察满足同一 SLA 的吞吐能否保持。这样才能把 1201 的代码改动和同一机型上的 P/D 配卡决定接起来。
 
 ## 附录：复现与待核验问题
 
@@ -272,7 +283,7 @@ Prefill 和 Decode 的负载特性不同：Prefill 在单步内处理大量 Toke
 
 | 待核验 | 建议证据 |
 | --- | --- |
-| PC16 的 P/D 角色及 UBL128 拓扑 | 正式机型资料、线上配置 |
+| UBL128 的物理拓扑和布线 | 正式机型资料、线上配置 |
 | 性能截图与价格/利用率 | 可公开原始披露 |
 | CANN 9.3 独立收益 | 官方 release notes、固定库版本实验 |
 | 1201 的增量 TPS | 父版本与当前版本同配置曲线 |
