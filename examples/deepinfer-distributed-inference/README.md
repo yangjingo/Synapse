@@ -2,11 +2,19 @@
 
 > **Shared thesis:** Router decides where a request goes. P/D coordinates the compute stages. KV Transfer hands off KV state within one request. KV Pooling reuses state across requests.
 
-This directory tracks the DeepInfer distributed-inference architecture article and slide deck authored with the Synapse `synapse-tech-blog` and `synapse-talk-slides` workflows.
+This example tracks the DeepInfer distributed-inference Blog and Slides produced with the Synapse `synapse-tech-blog` and `synapse-talk-slides` workflows.
 
-## Scope
+## Deliverables
 
-The Blog and Slides use one argument, one terminology set, and one source baseline:
+- [Why.J Theater Blog HTML](deepinfer-architecture-blog.html) — 11 sections, 12 SVG figures, responsive reading layout.
+- [Why.J Theater Slides HTML](deepinfer-architecture-slides.html) — 16 pages, keyboard navigation, 16:9 / 4:3 responsive layouts.
+- [Markdown article source](deepinfer-architecture-blog.md).
+- [12 editable SVG figures](figures/) — shared by Blog and Slides.
+- This README — evidence baseline, engineering review items and acceptance record.
+
+Open either HTML file from this directory after cloning the repository. Both documents load the SVG files through relative paths under `figures/`.
+
+## Shared technical argument
 
 1. **Router — request routing:** PrefixMatch supplies prefix-hit context; quota-aware load balancing selects the execution instance.
 2. **P/D — stage orchestration:** Prefill and Decode cooperate on one request while preserving the request lifecycle.
@@ -14,18 +22,6 @@ The Blog and Slides use one argument, one terminology set, and one source baseli
 4. **KV Pooling — cross-request reuse:** complete prefix blocks are stored and reused through the shared KV Store.
 
 The article follows the request path through these four responsibilities. It separates system topology, request workflow, and resource lifecycle into different figures instead of combining every relation into one diagram.
-
-## Review artifacts
-
-The V2 authoring package currently contains:
-
-- Why.J Theater Blog HTML: 11 sections, 12 inline SVG figures.
-- Why.J Theater Slides HTML: 16 pages, 12 inline SVG figures.
-- Markdown article source.
-- 12 editable SVG figure sources, including the startup design / implementation comparison.
-- README and validation metadata.
-
-The final HTML and SVG bundle is maintained in the authoring workspace for this review cycle. This tracking PR adds the project record and acceptance checklist; it does not yet copy the generated HTML / SVG bundle into this repository.
 
 ## Evidence baseline
 
@@ -63,28 +59,27 @@ These are source-level design / implementation differences found while comparing
 
 ## Illustration system
 
-The 12 figures follow the current Synapse Warm Minimal Technical Diagram rules:
+All 12 SVGs are stored as editable source files in `figures/` and shared by both HTML documents.
 
 - Canvas: `#EEEDE4`; content: `#F9F8F3`.
 - Ordinary node: `#EDEDE4`; primary node: `#DBD9CF`.
 - Borders, control lines, and ACK: `#99998F`.
 - KV payload emphasis: muted vermilion `#9C3526`.
-- Open arrows, orthogonal routing, short English labels, no gradients / shadows / decorative icons.
-- Blog and Slides embed the same corresponding SVG sources.
+- Open arrows, orthogonal routing, short labels, no gradients / shadows / decorative icons.
+- Every SVG font-size declaration was reduced by 4px / 4 SVG user units. Other SVG geometry, paths, colors and line styles were preserved.
 
 ## Acceptance checklist
 
 - [x] Establish one four-module thesis shared by Blog and Slides.
 - [x] Pin the main design baseline and PD1130 implementation snapshot.
 - [x] Document the two startup design / implementation review items without claiming confirmed runtime failures.
-- [x] Redraw 12 figures in the Synapse Warm Minimal visual system.
-- [x] Raster-check the SVG figures at 700px article width.
-- [x] Check duplicate HTML IDs and broken in-page anchors.
-- [ ] Fix and verify any remaining slide-source placeholders before publishing.
+- [x] Redraw and include 12 SVG source figures.
+- [x] Reduce SVG typography by 4px and synchronize the figures in Blog and Slides.
+- [x] Add Blog HTML, Slides HTML and Markdown source to this PR.
+- [x] Check HTML image paths, duplicate IDs and in-page anchors.
 - [ ] Run a browser review of Blog and Slides at desktop and narrow-screen sizes.
-- [ ] Copy the final HTML, Markdown, and editable SVG sources into this example directory.
 - [ ] Re-run Synapse structural / content validators and record their results here.
 
 ## Validation boundary
 
-The current authoring pass rasterized all 12 SVGs at 700px width and checked HTML IDs and in-page anchors. Full browser validation was not completed in the authoring environment. No NPU / Mooncake performance gain or end-to-end runtime acceptance result is claimed.
+The SVGs were raster-checked at 700px article width. HTML source paths point to the SVG assets in this directory. Structural checks cover the 11-section Blog and 16-page Slides. Full browser validation was not completed in the authoring environment. No NPU / Mooncake performance gain or end-to-end runtime acceptance result is claimed.
