@@ -1,4 +1,4 @@
-# DeepInfer 1201 优化了哪里，收益怎么测？
+# DeepInfer 1201 的推理优化，如何验证线上收益？
 
 *Why.J · Engineering Notes · 2026-12-02 · Draft*
 

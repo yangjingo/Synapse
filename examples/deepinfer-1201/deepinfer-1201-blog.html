@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DeepInfer 1201 优化了哪里，收益怎么测？</title>
+  <title>DeepInfer 1201 的推理优化，如何验证线上收益？</title>
   <style>
     :root {
       --bg: #FAFAF7;
@@ -2554,7 +2554,7 @@ function setLocale(locale) {
 // ② 内容
 // ═══════════════════════════════════════
 // 编辑本段的标题、作者与正文。独立图片用 image，内嵌图用 diagram。
-var TITLE = "DeepInfer 1201 优化了哪里，收益怎么测？";
+var TITLE = "DeepInfer 1201 的推理优化，如何验证线上收益？";
 var META = "Why.J · Engineering Notes · 2026-12-02 · Draft";
 var LEAD = "拿一条输入为 128K token（131,072 token）的 DeepSeek-V4.1-Flash 请求做验收。离线 Benchmark 可以先在本地准备 124K token 的前缀，只测剩下 4K token 的 Prefill，再单独测 Decode。把请求放到真正的 P/D 服务里，还要把 KV 交给另一个实例。两条路径都能给出 TPS，哪些数字能用于上线验收？";
 var SECTIONS = [
