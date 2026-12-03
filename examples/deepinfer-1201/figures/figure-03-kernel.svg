@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" font-family="system-ui, sans-serif">
+  <title>Where DeepInfer gets its Ascend kernels</title>
+  <desc>Rows show independent examples of DeepInfer operations and their implementation providers. The bottom band identifies the device environment.</desc>
+  <rect x="0" y="0" width="720" height="405" rx="0" fill="#FAFAF7" stroke="none"/>
+  <defs><marker id="di-kernel-call" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 1 7" fill="none" stroke="#567663" stroke-width="1.4"/></marker></defs>
+  <text x="27" y="31" fill="#252521" font-size="17" font-weight="650" text-anchor="start">DeepInfer work</text>
+  <text x="384" y="31" fill="#252521" font-size="17" font-weight="650" text-anchor="start">Implementation</text>
+  <rect x="26" y="47" width="285" height="55" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <rect x="383" y="47" width="311" height="55" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="42" y="69" fill="#252521" font-size="15" font-weight="650" text-anchor="start">MoE routing</text>
+  <text x="42" y="89" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">mlp.py</text>
+  <text x="399" y="69" fill="#252521" font-size="15" font-weight="650" text-anchor="start">DeepGEMM-Ascend</text>
+  <text x="399" y="89" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">bf16_mega_gate</text>
+  <path d="M311 74.5 H383" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#di-kernel-call)"/>
+  <rect x="26" y="117" width="285" height="55" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <rect x="383" y="117" width="311" height="55" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="42" y="139" fill="#252521" font-size="15" font-weight="650" text-anchor="start">Attention with KV cache</text>
+  <text x="42" y="159" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">attention_backend.py</text>
+  <text x="399" y="139" fill="#252521" font-size="15" font-weight="650" text-anchor="start">FlashMLA</text>
+  <text x="399" y="159" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">flash_mla_with_kvcache</text>
+  <path d="M311 144.5 H383" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#di-kernel-call)"/>
+  <rect x="26" y="187" width="285" height="55" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <rect x="383" y="187" width="311" height="55" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="42" y="209" fill="#252521" font-size="15" font-weight="650" text-anchor="start">RMSNorm with per-token cast</text>
+  <text x="42" y="229" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">layernorm.py</text>
+  <text x="399" y="209" fill="#252521" font-size="15" font-weight="650" text-anchor="start">TileKernels</text>
+  <text x="399" y="229" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">norm_forward_and_per_token_cast</text>
+  <path d="M311 214.5 H383" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#di-kernel-call)"/>
+  <rect x="26" y="257" width="285" height="55" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <rect x="383" y="257" width="311" height="55" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="42" y="279" fill="#252521" font-size="15" font-weight="650" text-anchor="start">CP prefill metadata</text>
+  <text x="42" y="299" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Engine preparation</text>
+  <text x="399" y="279" fill="#252521" font-size="15" font-weight="650" text-anchor="start">DeepInfer TileLang</text>
+  <text x="399" y="299" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">prepare_cp_prefill_metadata_tl</text>
+  <path d="M311 284.5 H383" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#di-kernel-call)"/>
+  <rect x="26" y="337" width="668" height="42" rx="4" fill="#F3EEE6" stroke="#BDB4A6"/>
+  <text x="42" y="363" fill="#252521" font-size="15" font-weight="650" text-anchor="start">Ascend environment</text>
+  <text x="233" y="363" fill="#57574E" font-size="15" font-weight="400" text-anchor="start">CANN 9.3 · ACL Runtime · Device</text>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" font-family="system-ui, sans-serif">
+  <title>Prefill execution with and without ZOS</title>
+  <desc>The two timelines align sample N. Without overlap, the device waits during CPU work. With zero-overhead scheduling enabled, CPU post-processing for N overlaps device forward for N+1.</desc>
+  <rect x="0" y="0" width="720" height="405" rx="0" fill="#FAFAF7" stroke="none"/>
+  <defs><marker id="di-runtime-time" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 1 7" fill="none" stroke="#57574E" stroke-width="1.4"/></marker></defs>
+  <text x="26" y="31" fill="#252521" font-size="19" font-weight="650" text-anchor="start">Serialized schedule</text>
+  <text x="26" y="197" fill="#252521" font-size="19" font-weight="650" text-anchor="start">Prefill with ZOS enabled</text>
+  <path d="M105 47 H687" fill="none" stroke="#C7C2B9"/>
+  <path d="M105 213 H687" fill="none" stroke="#C7C2B9"/>
+  <rect x="374" y="226" width="87" height="103" rx="2" fill="#FDF3EA" stroke="none"/>
+  <text x="27" y="84" fill="#252521" font-size="14" font-weight="650" text-anchor="start">CPU</text>
+  <text x="27" y="130" fill="#252521" font-size="14" font-weight="650" text-anchor="start">Device</text>
+  <text x="27" y="250" fill="#252521" font-size="14" font-weight="650" text-anchor="start">CPU</text>
+  <text x="27" y="296" fill="#252521" font-size="14" font-weight="650" text-anchor="start">Device</text>
+  <rect x="105" y="65" width="89" height="29" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <text x="149.5" y="84" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Schedule N</text>
+  <rect x="374" y="65" width="87" height="29" rx="4" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="417.5" y="84" fill="#A54B22" font-size="12" font-weight="600" text-anchor="middle">Post N</text>
+  <rect x="461" y="65" width="89" height="29" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <text x="505.5" y="84" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Schedule N+1</text>
+  <rect x="194" y="111" width="115" height="29" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="251.5" y="130" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Forward N</text>
+  <rect x="309" y="111" width="65" height="29" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="341.5" y="130" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Sample N</text>
+  <rect x="374" y="111" width="176" height="29" rx="4" fill="none" stroke="#A54B22" stroke-dasharray="5 4"/>
+  <text x="462.0" y="130" fill="#A54B22" font-size="12" font-weight="600" text-anchor="middle">Idle</text>
+  <rect x="550" y="111" width="127" height="29" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="613.5" y="130" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Forward N+1</text>
+  <rect x="105" y="231" width="89" height="29" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <text x="149.5" y="250" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Schedule N</text>
+  <rect x="270" y="231" width="89" height="29" rx="4" fill="#FAFAF7" stroke="#A19B90"/>
+  <text x="314.5" y="250" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Schedule N+1</text>
+  <rect x="374" y="231" width="87" height="29" rx="4" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="417.5" y="250" fill="#A54B22" font-size="12" font-weight="600" text-anchor="middle">Post N</text>
+  <rect x="194" y="277" width="115" height="29" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="251.5" y="296" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Forward N</text>
+  <rect x="309" y="277" width="65" height="29" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="341.5" y="296" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Sample N</text>
+  <rect x="374" y="277" width="127" height="29" rx="4" fill="#EAF2ED" stroke="#567663"/>
+  <text x="437.5" y="296" fill="#252521" font-size="12" font-weight="600" text-anchor="middle">Forward N+1</text>
+  <text x="417.5" y="322" fill="#A54B22" font-size="12" font-weight="650" text-anchor="middle">Overlap</text>
+  <path d="M105 351 H686" fill="none" stroke="#57574E" stroke-width="1.2" marker-end="url(#di-runtime-time)"/>
+  <text x="685" y="375" fill="#57574E" font-size="13" font-weight="600" text-anchor="end">Execution order</text>
+  <text x="105" y="375" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Illustrative intervals</text>
+</svg>
