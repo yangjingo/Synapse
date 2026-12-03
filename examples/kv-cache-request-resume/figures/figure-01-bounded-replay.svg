@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">A prefix hit and the first forward start at different positions</title>
+  <desc id="desc">The first request prefills 100 tokens and leaves six complete full-attention blocks. The second request hits 96 tokens. The scheduler starts forward at 64, replaying through 96 and computing four additional tokens.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M1 1 7 4 1 7" fill="none" stroke="#65665B" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="960" height="540" rx="10" fill="#EEEDE4"/>
+  <rect x="30" y="28" width="900" height="484" rx="8" fill="#F9F8F3"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#353830">
+    <g fill="#EDEDE4" stroke="#A4A497">
+      <rect x="126" y="49" width="145" height="45" rx="5"/>
+      <rect x="331" y="49" width="145" height="45" rx="5"/>
+      <rect x="536" y="49" width="145" height="45" rx="5"/>
+      <rect x="741" y="49" width="145" height="45" rx="5"/>
+    </g>
+    <g font-size="20" text-anchor="middle" font-weight="600">
+      <text x="199" y="78">Client</text><text x="404" y="78">Scheduler</text>
+      <text x="609" y="78">Full KV</text><text x="814" y="78">Model runner</text>
+    </g>
+    <g stroke="#A4A497" stroke-dasharray="5 5" fill="none">
+      <path d="M199 94V394 M404 94V394 M609 94V394 M814 94V394"/>
+    </g>
+    <path d="M48 236H910" stroke="#D4D4CA"/>
+    <g font-size="17" font-weight="600">
+      <text x="50" y="123">Run 1</text><text x="50" y="263">Run 2</text>
+    </g>
+    <g fill="none" stroke="#65665B" stroke-width="1.8" marker-end="url(#arrow)">
+      <path d="M199 131H402"/><path d="M404 169H812"/><path d="M814 213H611"/>
+      <path d="M199 271H402"/><path d="M404 310H607"/><path d="M609 349H406"/>
+      <path d="M404 391H812"/>
+    </g>
+    <g font-size="17" text-anchor="middle">
+      <text x="300" y="124">100 tokens</text><text x="609" y="162">Schedule first prefill</text>
+      <text x="711" y="206">Keep 6 full blocks</text><text x="300" y="264">Same prompt</text>
+      <text x="507" y="303">Look up blocks</text><text x="507" y="342" font-weight="600">Hit 96 tokens</text>
+      <text x="609" y="384" fill="#86502D" font-weight="600">Schedule tokens 64–99</text>
+    </g>
+    <g font-size="17" font-weight="600">
+      <rect x="124" y="421" width="341" height="38" rx="4" fill="#EDEDE4"/>
+      <rect x="465" y="421" width="260" height="38" rx="4" fill="#DED5C7"/>
+      <rect x="725" y="421" width="160" height="38" rx="4" fill="#EAE4D8"/>
+      <text x="294" y="446" text-anchor="middle">Skip forward</text>
+      <text x="595" y="446" text-anchor="middle">Replay window</text>
+      <text x="805" y="446" text-anchor="middle">Compute tail</text>
+    </g>
+    <g font-size="16" text-anchor="middle">
+      <text x="124" y="483">0</text><text x="465" y="483">64</text>
+      <text x="725" y="483">96</text><text x="885" y="483">100</text>
+    </g>
+  </g>
+</svg>
