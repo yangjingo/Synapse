@@ -32,15 +32,15 @@ description: >-
 | 多来源资料提取和结构化中间稿 | [资料提取](workflows/forge/WORKFLOW.md) · [DSL 格式](workflows/forge/FORGE.DSL.md) |
 | 独立可编辑的 Excalidraw 图 | [绘图流程](workflows/excalidraw/WORKFLOW.md) · [CLI](workflows/excalidraw/references/excalidraw-cli-reference.md) |
 
-从本入口按任务选读规则。每份参考只说明自己的主题。交付 HTML 时复制 [Why.J Theater 博客模板](templates/whyj-theater-blog.html)。与 [Talk Slides](../synapse-talk-slides/SKILL.md) 同题交付时，两份作品沿用同一组主张、数字和来源。
+起草、改写或审稿前，先读[文字结构](references/text.md)。再按任务选读其他参考。交付 HTML 时复制 [Why.J Theater 博客模板](templates/whyj-theater-blog.html)。与 [Talk Slides](../synapse-talk-slides/SKILL.md) 同题交付时，两份作品沿用同一组主张、数字和来源。
 
 只有编辑 Excalidraw JSON 或需要专门的动画导出时，才查 [字段结构](workflows/excalidraw/references/copilot-ref/excalidraw-schema.md)、[元素类型](workflows/excalidraw/references/copilot-ref/element-types.md)或[动画 API](workflows/excalidraw/references/excalidraw-animate-api.md)。
 
 ## 交付前核对
 
 - 只读主标题，确认能指出技术对象和读者将得到的答案。只扫目录，确认同级标题粒度一致，论证节依次解释机制、证据或适用条件。
-- 逐节连读标题、开头场景与加粗的回答，核对回答能否独立复述判断，后续证据能否支撑它。在 Markdown 和 HTML 成稿中都检查强调的位置与可见性。逐句核对主体、动作、对象与归因。
-- 逐一读出含链接的句子。去掉链接格式后应仍能顺读，并能从锚文本和上下文判断点开会看到什么，以及它支持哪项主张。Markdown、DSL 与 HTML 共用同一套锚文本和目标，在成稿中核对链接的实际位置。
+- 逐节连读标题、开头场景与加粗的回答，核对回答能否独立复述判断，后续证据能否支撑它。检查成稿中强调的位置与可见性。
+- 在生成 HTML、交付 Markdown 或提交 PR 前，按[文字结构](references/text.md)逐段核对动作主体、主张和证据。发现主语不清或来源游离时，先修正文，再生成其他格式。输出后对照审定稿，确认链接仍留在原来的句子里，且锚文本和目标一致。
 - 修订稿对照作者指定保留的内容，例如原版 TL;DR。检查正文判断、机制图与实验结果是否使用各自的证据口径。
 - 作者经历和引语可追溯。不同语言和格式共用审定稿，核对术语、数字、图序和来源。
 - 同一次线上故障，问「哪条机制推高了尾延迟，同行怎样复现」用本入口。要记录当时为何误判或自己学到了什么时，用 `synapse-life-note`。
