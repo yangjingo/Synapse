@@ -93,8 +93,18 @@ The 12 SVG figures use this shared semantic typography scale:
 | Router, instance and swimlane titles | 30px | 600 |
 | Component names | 26px | 600 |
 | Compact component names and emphasized states | 21px | 600 |
-| Primary connector labels | 25px | 400 |
-| Role descriptions and secondary connector labels | 23px | 400 |
-| Auxiliary notes | 21px | 400 |
+| Primary connector labels | 27px | 400 |
+| Role descriptions and secondary connector labels | 25px | 400 |
+| Auxiliary notes | 23px | 400 |
 
 The scale is applied by text role. Geometry, spacing, colors, strokes, arrow routing, and viewBox are unchanged. Blog and Slides reference the same SVG files under `figures/`.
+
+### Non-bold annotation refinement
+
+Non-bold SVG text has been enlarged by +2px while bold titles and component names remain unchanged:
+
+- Primary connector labels: 25px → 27px.
+- Role descriptions and secondary connector labels: 23px → 25px.
+- Auxiliary notes: 21px → 23px.
+
+Only typography values changed. Diagram geometry, node dimensions, spacing, colors, strokes, arrow routing, and viewBox remain unchanged.
