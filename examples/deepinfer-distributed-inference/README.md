@@ -83,3 +83,18 @@ All 12 SVGs are stored as editable source files in `figures/` and shared by both
 ## Validation boundary
 
 The SVGs were raster-checked at 700px article width. HTML source paths point to the SVG assets in this directory. Structural checks cover the 11-section Blog and 16-page Slides. Full browser validation was not completed in the authoring environment. No NPU / Mooncake performance gain or end-to-end runtime acceptance result is claimed.
+
+## SVG typography scale
+
+The 12 SVG figures use this shared semantic typography scale:
+
+| Role | Font size | Weight |
+| --- | ---: | ---: |
+| Router, instance and swimlane titles | 30px | 600 |
+| Component names | 26px | 600 |
+| Compact component names and emphasized states | 21px | 600 |
+| Primary connector labels | 25px | 400 |
+| Role descriptions and secondary connector labels | 23px | 400 |
+| Auxiliary notes | 21px | 400 |
+
+The scale is applied by text role. Geometry, spacing, colors, strokes, arrow routing, and viewBox are unchanged. Blog and Slides reference the same SVG files under `figures/`.
