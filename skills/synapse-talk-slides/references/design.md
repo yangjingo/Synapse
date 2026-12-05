@@ -1,5 +1,5 @@
 ---
-profile: excalidraw-slides
+profile: whyj-theater-slides
 kind: slides
 label: Why.J Theater
 template: templates/whyj-slides.html
@@ -49,6 +49,5 @@ template: templates/whyj-slides.html
 
 ## 技术图
 
-- HTML 图优先使用可编辑的 `.native-diagram`。用暖纸底 `#FAF9F5`、短标签、细连线和少量陶土色。相同角色共享位置、比例和颜色。分别标清控制消息、数据传输和状态边界的方向。
+- 技术图采用 Talk Slides 入口指向的 Warm Minimal Research 规范。HTML 内的可编辑图可使用 `.native-diagram`。在实际播放尺寸下检查图中文字与连线。
 - 图像沿用源比例。图注与来源放进 `.visual-caption`。点击图面或按 Enter、空格放大，按 Esc 关闭。
-- 可参照 Anthropic 对稀疏流程、等宽面板和对齐对照的处理。[Building effective AI agents](https://www.anthropic.com/research/building-effective-agents) · [Effective context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) · [Introducing advanced tool use](https://www.anthropic.com/research/advanced-tool-use)

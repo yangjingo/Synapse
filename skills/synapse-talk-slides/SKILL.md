@@ -23,12 +23,13 @@ description: >-
 | --- | --- |
 | 规划、制作与验收 | [流程](references/workflow.md) |
 | 封面题目、页标题、Agenda 问题、讨论与结语 | [标题与讨论](references/titles-and-takeaways.md) |
-| 字体、布局、逐页规则和技术图 | [设计规范](references/design.md) |
+| 字体、布局、逐页规则和图面交互 | [设计规范](references/design.md) |
+| 技术图制作、重绘与验收 | [Warm Minimal Research 技术插图](../synapse-tech-blog/references/image.md) |
 | 新建 HTML 幻灯片 | [Why.J Theater 模板](templates/whyj-slides.html) |
 
 从本入口按任务选读规则。每份参考只说明自己的主题。
 
-多份来源需要先整理成 DSL，或要交付独立的 Excalidraw 源文件时，从 [Tech Blog 入口](../synapse-tech-blog/SKILL.md)选择对应流程。
+多份来源需要先整理成 DSL 时，从 [Tech Blog 入口](../synapse-tech-blog/SKILL.md)选择资料提取流程。
 
 ## 交付前核对
 

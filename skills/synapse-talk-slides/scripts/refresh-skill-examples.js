@@ -12,9 +12,6 @@ function run(script) {
   });
 }
 
-console.log('Refreshing blog figures...');
-run(path.join(ROOT, 'skills/synapse-tech-blog/workflows/excalidraw/scripts/refresh-blog-figures.js'));
-
 console.log('Refreshing concrete slide visuals...');
 run(path.join(__dirname, 'refresh-slide-visuals.js'));
 
