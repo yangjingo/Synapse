@@ -122,7 +122,7 @@ For each image in the source, record:
 |-------|---------|---------|
 | **URL** | original image URL | `https://arxiv.org/.../x7.png` |
 | **Title** | short descriptive name from context | `token-dynamics`, `fkl-decomposition` |
-| **Figure type** | category from figure skill | architecture map / benchmark chart / conceptual diagram |
+| **Figure type** | composition from Warm Minimal Research | architecture map / benchmark chart / conceptual diagram |
 | **Editorial purpose** | what this figure teaches | "explain bottleneck", "compare alternatives" |
 | **Priority** | essential vs supplementary | essential = compresses understanding |
 
@@ -164,16 +164,7 @@ Determine target slot based on source aspect ratio:
 
 #### Step 4: Prompt Generation (when image needs recreation)
 
-If download fails or image needs regeneration, compose the prompt before calling any renderer:
-
-1. State the point the figure needs to show, its composition, and the actual labels, values, and units. For an architecture diagram, include component boundaries, the main path, and the attachment points for each arrow.
-2. Apply any `examples/<project>/DESIGN.md` controls before generation. Append the `Figure prompt suffix / 风格控制` and include `文件落地` and display constraints.
-3. Move explanatory sentences into the caption or article. When the remaining elements crowd the panel, use a separate detail view or split the comparison into aligned panels.
-4. Inspect the rendered figure at its embedded size. Confirm that the main relationship is legible from the geometry and short labels and that arrows, labels, and axes stay distinct.
-
-Render raster illustrations from the filled-in prompt using the Codex built-in `$imagegen` skill and its default `image_gen` tool mode.
-
-Do not route raster generation through Gemini, Imagen APIs, Nano Banana, or another external provider. If built-in `image_gen` is unavailable or fails, report the failure; use the `$imagegen` CLI/API fallback only after explicit user approval. Choose SVG/manual generation directly only when the requested artifact is intentionally vector/code-native, and record that path in `figures/index.md`.
+For new or recreated figures, follow the Warm Minimal Research reference listed in the Tech Blog entry for renderer choice, prompting, and verification. Use current project requirements for file placement and display size. If a project has historical prompts, use them as provenance for existing figures. Record the final source or prompt and rendering method in `figures/index.md`.
 
 ### Mandatory output contract (for SKILL-compliant examples)
 
@@ -181,8 +172,7 @@ For final slide examples, every planned visual must be rendered and referenced t
 
 - Write every generated figure into `./figures/` under the target example root (`./examples/<project>/figures`).
 - File names must be local and HTML-consumable (PNG/JPG/SVG), defaulting to `figure-XX-descriptivename.*`.
-- Keep the project's visual style controls intact. Use consistent color and line semantics across figures in the same artifact.
-- Generated prompts must preserve the final concatenated style block in `figures/index.md` (`figure_style`) and record `generated_by` for traceability.
+- Record the style choices (`figure_style`) and rendering method (`generated_by`) for each new figure in `figures/index.md`.
 
 #### Step 5: DSL Reference
 

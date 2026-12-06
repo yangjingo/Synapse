@@ -92,15 +92,7 @@ DSL 修改后，重新渲染即可得到更新后的 HTML。
 
 #### 插图微调
 
-插图有三种生成和调整方式：
-
-| 方式 | 适用场景 |
-|------|---------|
-| **Excalidraw 程序化生成** | 架构图、流程图、对比图 — 由 `layout.js` 生成 Morandi 色系 SVG |
-| **Excalidraw 在线编辑** | 在 excalidraw.com 打开生成的图，手动拖拽微调布局和文字 |
-| **Codex `$imagegen`** | 需要写实风格或复杂位图插图时，由 Codex 调用内置 `image_gen` 工具根据文字描述生成；不使用 Gemini / Nano Banana |
-
-生成后的 SVG 插图会自动同步到 Blog 和 Slides 中。如果你在 Excalidraw 在线编辑器中做了修改，导出新的 SVG 覆盖即可。
+Blog、Paper 和 Slides 的技术图共用 [Tech Blog 入口](../skills/synapse-tech-blog/SKILL.md)里的 Warm Minimal Research 规范。复杂架构、算子和精确数据图优先用 SVG 或确定性 HTML。静态概念图或视觉重绘可用 Codex ImageGen，成图需逐项对照来源并检查实际显示效果。同题交付时，更新博客和幻灯片中引用的成图。
 
 ## 复现 4 个 Examples
 
@@ -183,13 +175,6 @@ DSL 修改后，重新渲染即可得到更新后的 HTML。
 - **指定风格**：`按 WhyJ 风格` 会触发对应的 voice 和结构约束，不加则可能得到更通用的输出
 - **明确数量约束**：slides 默认 8-12 页，blog 默认 5-8 个 section。需要更多或更少时直接说明
 
-### 插图控制
-
-- **先确认再生成**：每次生成插图前，Synapse 会用 ASCII mockup 让你选择布局方案（曲线 vs 柱状 vs 循环等），选择后才开始画
-- **指定色系**：可以说 `用暖色系`（warm）、`冷色系`（cool）、`森林系`（forest），默认是经典灰绿系
-- **Excalidraw 在线微调**：生成的图会分享到 excalidraw.com，你可以在浏览器中拖拽调整，确认后再导出 SVG
-- **复杂位图用 Codex `$imagegen`**：需要写实风格或场景示意图时，可以要求 `用 Codex 内置 imagegen 生成这张图`
-
 ### DSL 微调
 
 - **改论点不改结构**：修改 DSL 中某个 section 的 `pulse` 或 `body` 文字，比调整整体结构更安全
@@ -202,7 +187,6 @@ DSL 修改后，重新渲染即可得到更新后的 HTML。
 
 - **DSL 结构**（slides 页面序列、blog section 划分）主要依赖 skill 本身的约束，对模型敏感度较低
 - **内容质量**（论点深度、技术洞察、pulse 力度）高度依赖模型的推理能力和领域知识
-- **插图**由 Excalidraw 程序化生成，或由 Codex `$imagegen` 调用内置 `image_gen` 工具生成；不路由到 Gemini
 - **HTML 渲染**是模板复制+变量替换，与模型无关
 
 如果使用能力更强的模型（如 Claude Opus、GPT-4o），内容密度和洞察力可能进一步提升。如果使用较小的模型，建议提供更详细的素材和明确的论点方向。

@@ -1,6 +1,6 @@
 # OPD Blog Figures
 
-These blog figures are reproducible, editable Excalidraw diagrams. Run `node skills/synapse-tech-blog/workflows/excalidraw/scripts/refresh-blog-figures.js` from the repository root to refresh both `.excalidraw` sources and `.svg` exports.
+This archive contains the original editable Excalidraw sources and the SVG exports used in the OPD blog.
 
 | File | Purpose |
 | --- | --- |
