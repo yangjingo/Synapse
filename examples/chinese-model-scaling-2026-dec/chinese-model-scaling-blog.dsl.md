@@ -47,6 +47,8 @@ Image: ./figures/figure-02-loop-compute.svg
 Caption: Figure 2 · Shared weights, repeated execution
 Description: 两条路径都执行两次变换；共享模块只存储一组权重。图为抽象示意，不代表 GLM-5.4 的实际循环层数。
 
+Source: https://z.ai/blog/glm-5.4?lang=en
+
 
 ### Section 4: Step 5 的能力与 Token 效率同步改善，后训练值得成为独立研究变量
 Type: text
@@ -71,6 +73,8 @@ Type: figure
 Image: ./figures/figure-03-token-efficiency.svg
 Caption: Figure 3 · Intelligence rises, aggregate output falls
 Description: 发布时 AA v5.0.2 整套评测输出量从 129M 降至 79.8M，约减少 38.1%；官方另报加权单任务输出下降 53%，两者统计口径不同。
+
+Source: https://platform.stepfun.com/blog/inside-step-5-preview
 
 
 ### Section 6: MiniMax M4 把架构效率与万卡级 Agentic RL 组织成研发闭环
@@ -99,8 +103,17 @@ Image: ./figures/figure-04-agentic-rl.svg
 Caption: Figure 4 · Agentic RL feedback loop
 Description: Rollout 产生轨迹，环境返回结果，评估器计算奖励，训练器更新策略。该图是本文的通用机制抽象，并非 Forge V2.0 官方架构。
 
+Source: https://www.minimax.io/blog/forge-v2
 
-### Section 8: DeepSeek V4.1 Pro 可能延续基础架构，后训练增量仍需验证
+### Section 8: Figure 4a · MiniMax M4 官方评测与解码吞吐对比
+Type: figure
+Image: ./figures/official-minimax-m4.png
+Caption: Figure 4a · MiniMax M4 官方评测与解码吞吐对比
+Description: 该图来自 MiniMax M4 官方仓库，展示 Agent 评测与 Decode 吞吐结果。读图时应区分能力测量和硬件/服务环境差异，不能把跨模型、跨平台对照视为同条件消融。本文引用原图支持已发布结果，图中厂商自报数据尚未独立复现。
+Source: https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/figures/M4.png
+
+
+### Section 9: DeepSeek V4.1 Pro 可能延续基础架构，后训练增量仍需验证
 Type: text
 Body: DeepSeek V4.1 Pro 尚缺少可核验的正式模型报告，因此这一节只做前瞻。**我的工作假设是 Pro 延续 V4.1 的基础结构，不采用 GLM 式 Loop，主要借助后训练提高能力；若同时扩大基座规模，必须分开估计两种增益。**
 
@@ -112,14 +125,14 @@ Body: DeepSeek V4.1 Pro 尚缺少可核验的正式模型报告，因此这一�
 Callout: DeepInfer 是公开工程线索，不是尚未发布模型的内部结构说明。
 
 
-### Section 9: Figure 5 · DeepInfer and the Pro hypothesis
+### Section 10: Figure 5 · DeepInfer and the Pro hypothesis
 Type: figure
 Image: ./figures/figure-05-deepseek-outlook.svg
 Caption: Figure 5 · DeepInfer and the Pro hypothesis
 Description: 公开推理实现是观察入口。三个虚线框均为发布前假设，不能由公开代码的缺失直接证实。
 
 
-### Section 10: 模型的长期竞争力取决于单位计算资源能够产生多少有效智能
+### Section 11: 模型的长期竞争力取决于单位计算资源能够产生多少有效智能
 Type: text
 Body: 回到文章开头的 Coding Agent：假设两个模型最终都能提交一份通过测试的补丁，我们真正关心的不仅是最终得分，还包括完成任务经过的前向计算、生成 token、工具交互以及研发团队为改善这些行为付出的成本。**我认为国产模型的竞争正在由单一规模竞争扩展为计算组织、任务效率与研发反馈速度的联合优化。**
 
@@ -133,7 +146,7 @@ GLM 让我们看到内部计算深度可以成为参数规模之外的独立变�
 Callout: 模型团队的核心资产是将计算资源稳定转化为可验证的智能增长。
 
 
-### Section 11: Reference
+### Section 12: Reference
 Type: reference
 - **GLM-5.4: Toward Generalized Coding with Our First Loop Transformer** - Z.ai - https://z.ai/blog/glm-5.4?lang=en
 - **Introducing Step 5** - StepFun - https://www.stepfun.com/step-5
@@ -153,4 +166,9 @@ Type: reference
 ## REVIEW NOTES
 - 2026-12-07 修订：直接访问原页仍失败，但搜索索引返回 GLM、StepFun、MiniMax 官方文章和 DeepInfer README 的实质内容；本文依据可见原始摘录及明确标注的第三方核对展开。未将无法读取的三篇个人讨论归因于作者。
 - 厂商自报结果不等于独立复现。Step 5 三种效率口径分别呈现；DeepInfer 尚未定位固定 commit。V4.1 Pro 仍为发布前假设。
-- 五张技术图为自绘概念图；Figure 3 已改为发布时 AA 整套评测输出量对照，不再混同单任务加权口径。封面尚未嵌入，浏览器验收与私有 ROADMAP 同步仍未完成。
+- 现有五张技术图为自绘概念图，另新增 MiniMax 官方原图 Figure 4a。原图版权许可尚未确认，当前用于技术评审与引用。用户提供的模型进化图（IMG_8495.jpeg）拟作为 TL;DR 下的社群文化引子，原图保留署名；它不是官方发布时间或能力排名。当前 GitHub 连接无法读取该附件的原始字节，尚未同步至仓库。 浏览器验收与私有 ROADMAP 同步仍未完成。
+
+## SOURCE FIGURE NOTES
+- GLM-5.4 原图入口：[官方博客 · 30B 等参数消融](https://z.ai/blog/glm-5.4?lang=en)。搜索索引可核实该实验及图的存在，但尚未取得原始图片文件；保留 Figure 2 自绘机制图，不将其冒充官方图。
+- Step 5 原图入口：[Step 5 Preview 官方架构博客](https://platform.stepfun.com/blog/inside-step-5-preview) 与 [正式发布报告](https://www.stepfun.com/step-5)。原始图像资产未取得；保留 Figure 3 的可追溯数据重绘，并区分评测总量与加权均值。
+- Forge V2.0 原图入口：[官方博客 Figure 1、2、3、6](https://www.minimax.io/blog/forge-v2)，分别对应整体架构、预测调度、RL/OPD 时序、Tree-MSA 对照。图注与对应技术内容可通过索引核实，但尚未取得原图，保留 Figure 4 通用反馈闭环。

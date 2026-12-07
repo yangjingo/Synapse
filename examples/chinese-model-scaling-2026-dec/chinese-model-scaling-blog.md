@@ -35,6 +35,8 @@ GLM 的 30B 消融提供了参数量固定时的证据，但训练计算并未�
 
 *Figure 2 · Shared weights, repeated execution：两条路径都执行两次变换；共享模块只存储一组权重。图为抽象示意，不代表 GLM-5.4 的实际循环层数。*
 
+GLM-5.4 原图入口：[官方博客 · 30B 等参数消融](https://z.ai/blog/glm-5.4?lang=en)。搜索索引可核实该实验及图的存在，但尚未取得原始图片文件；保留 Figure 2 自绘机制图，不将其冒充官方图。
+
 ## Step 5 的能力与 Token 效率同步改善，后训练值得成为独立研究变量
 
 GLM-5.4 提出内部计算深度是否能够替代一部分外部生成的问题。Step 5 则给出了另一个观察：当模型架构大体延续，模型能否更早找到正确行动并结束任务？**Step 5 最重要的结果是能力提高与输出开销下降同时出现，而非智能指数本身增加了 11 分。**
@@ -56,6 +58,8 @@ GLM-5.4 提出内部计算深度是否能够替代一部分外部生成的问题
 ![Figure 3 · Intelligence rises, aggregate output falls](./figures/figure-03-token-efficiency.svg)
 
 *Figure 3 · Intelligence rises, aggregate output falls：发布时 AA v5.0.2 整套评测输出量从 129M 降至 79.8M，约减少 38.1%；官方另报加权单任务输出下降 53%，两者统计口径不同。*
+
+Step 5 原图入口：[Step 5 Preview 官方架构博客](https://platform.stepfun.com/blog/inside-step-5-preview) 与 [正式发布报告](https://www.stepfun.com/step-5)。原始图像资产未取得；保留 Figure 3 的可追溯数据重绘，并区分评测总量与加权均值。
 
 ## MiniMax M4 把架构效率与万卡级 Agentic RL 组织成研发闭环
 
@@ -80,6 +84,12 @@ Step 5 给出了任务效率改善的结果，但没有完整解释后训练资�
 ![Figure 4 · Agentic RL feedback loop](./figures/figure-04-agentic-rl.svg)
 
 *Figure 4 · Agentic RL feedback loop：Rollout 产生轨迹，环境返回结果，评估器计算奖励，训练器更新策略。该图是本文的通用机制抽象，并非 Forge V2.0 官方架构。*
+
+![Figure 4a · MiniMax M4 官方评测与解码吞吐对比](./figures/official-minimax-m4.png)
+
+*该图来自 MiniMax M4 官方仓库，展示 Agent 评测与 Decode 吞吐结果。读图时应区分能力测量和硬件/服务环境差异，不能把跨模型、跨平台对照视为同条件消融。本文引用原图支持已发布结果，图中厂商自报数据尚未独立复现。 来源：[MiniMax 原图](https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/figures/M4.png) · [技术报告](https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/docs/MiniMax_M4_Technical_Report.pdf)。*
+
+Forge V2.0 原图入口：[官方博客 Figure 1、2、3、6](https://www.minimax.io/blog/forge-v2)，分别对应整体架构、预测调度、RL/OPD 时序、Tree-MSA 对照。图注与对应技术内容可通过索引核实，但尚未取得原图，保留 Figure 4 通用反馈闭环。
 
 ## DeepSeek V4.1 Pro 可能延续基础架构，后训练增量仍需验证
 
@@ -133,4 +143,4 @@ GLM 让我们看到内部计算深度可以成为参数规模之外的独立变�
 
 - 2026-12-07 修订：直接访问原页仍失败，但搜索索引返回 GLM、StepFun、MiniMax 官方文章和 DeepInfer README 的实质内容；本文依据可见原始摘录及明确标注的第三方核对展开。未将无法读取的三篇个人讨论归因于作者。
 - 厂商自报结果不等于独立复现。Step 5 三种效率口径分别呈现；DeepInfer 尚未定位固定 commit。V4.1 Pro 仍为发布前假设。
-- 五张技术图为自绘概念图；Figure 3 已改为发布时 AA 整套评测输出量对照，不再混同单任务加权口径。封面尚未嵌入，浏览器验收与私有 ROADMAP 同步仍未完成。
+- 现有五张技术图为自绘概念图，另新增 MiniMax 官方原图 Figure 4a。原图版权许可尚未确认，当前用于技术评审与引用。用户提供的模型进化图（IMG_8495.jpeg）拟作为 TL;DR 下的社群文化引子，原图保留署名；它不是官方发布时间或能力排名。当前 GitHub 连接无法读取该附件的原始字节，尚未同步至仓库。 浏览器验收与私有 ROADMAP 同步仍未完成。
