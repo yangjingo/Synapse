@@ -14,9 +14,9 @@ AFD 的粒度不同。Attention Worker 每层将 hidden states 交给 FFN Worker
 
 从 Agent 的角度，稳定扩展接口减少源码修改范围，但大型框架的兼容矩阵仍要求 Agent 理解接口之外的约束。社区 PR 与 CI 提供了优秀的证据基础，却不天然提供任意代码的运行时事务更新。
 
-![Figure 1: Architecture extension paths.](figures/fig1.svg)
+![Figure 1: EPD and AFD use different execution boundaries.](figures/fig1.svg)
 
-**Figure 1: Architecture extension paths.** EPD 通过阶段接口新增角色；AFD 通过独立扩展包复用引擎。图示为职责归纳。
+**Figure 1: EPD and AFD use different execution boundaries.** EPD 的 Feature/KV 为阶段交接；AFD 的 Activation 与 FFN 输出在每层双向交换。
 
 ## DeepInfer 通过模型、硬件与 Vendor 算子的共同演进获得性能
 
@@ -30,7 +30,7 @@ DeepInfer 的 [Platform 实现](https://github.com/deepseek-ai/DeepInfer/blob/ma
 
 ![Figure 2: Hardware integration boundaries.](figures/fig2.svg)
 
-**Figure 2: Hardware integration boundaries.** vLLM 的外部平台插件与 DeepInfer 的内部平台及 Vendor 依赖属于不同的所有权边界。
+**Figure 2: Hardware integration boundaries.** vLLM-Ascend 使用外部平台插件；DeepInfer 将 Platform 保留在主仓并通过专项构建引入 Vendor 库。
 
 ## 外部硬件插件降低主仓侵入，却仍需要治理接口兼容性
 
@@ -56,7 +56,7 @@ RSInfer README 报告了 DeepSeek-V4.1、4×SM100、六小时会话中的 95 次
 
 ![Figure 3: Cold development and repeated optimization.](figures/fig3.svg)
 
-**Figure 3: Cold development and repeated optimization.** 首次架构建立需要独立验证；兼容的后续变更才适合局部更新。
+**Figure 3: Cold development and repeated optimization.** RSInfer 的首次架构开发仍需独立验证；兼容的后续变更通过依赖分析和 Apply 进入实验，独立冷启动验收后才提升基线。
 
 ## Nano-XPU 将架构和硬件作为两个独立的演进轴
 
@@ -70,7 +70,7 @@ RSInfer README 报告了 DeepSeek-V4.1、4×SM100、六小时会话中的 95 次
 
 ![Figure 4: Nano-XPU evolution boundaries.](figures/fig4.svg)
 
-**Figure 4: Nano-XPU evolution boundaries.** 架构和 Vendor 是两个扩展轴；外部 Agent 通过控制接口和独立评测推进改进。
+**Figure 4: Nano-XPU evolution boundaries.** 目标设计：Core 控制第一方生产代码规模，架构和 Vendor 通过不同扩展点演进；Agent 位于热路径之外。
 
 ## EPD 和 AFD 可以成为 Agent 工程效率的可证伪实验
 
@@ -84,7 +84,19 @@ RSInfer README 报告了 DeepSeek-V4.1、4×SM100、六小时会话中的 95 次
 
 ![Figure 5: Two evolution loops.](figures/fig5.svg)
 
-**Figure 5: Two evolution loops.** 外循环建立可运行架构；内循环探索候选优化，独立验证通过后提升基线。
+**Figure 5: Two evolution loops.** 外循环建立可运行架构；内循环以独立验收通过的候选更新基线。
+
+## 两种架构的验证需要不同的数据契约
+
+EPD 的 Feature 在语言模型计算前交接。AFD 的 Activation 则在每一层反复往返。**Nano-XPU 应独立定义 Feature、KV 和 Activation 的数据语义，同时复用安全传输句柄、计算可见性与 fence 机制。** 以下两张图是 RFC-0003 的设计示意，而非已交付功能。
+
+![Figure 6: Proposed EPD topology.](figures/fig6.svg)
+
+**Figure 6: Proposed EPD topology.** 目标设计：Router 负责控制路由；E→P 与 P→D 使用不同的数据契约。虚线 ACK 表示完成通知，实际传输与释放以 fence/可见性契约为准。
+
+![Figure 7: Proposed AFD layer exchange.](figures/fig7.svg)
+
+**Figure 7: Proposed AFD layer exchange.** 目标设计：A 侧持有 KV、LayerNorm 和 residual；F 侧返回 FFN 输出。每层完成后 A 才推进，首版拟采用同步 Dense。
 
 ## 参考资料
 
