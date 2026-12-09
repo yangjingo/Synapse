@@ -2542,17 +2542,18 @@ function setLocale(locale) {
 // 编辑本段的标题、作者与正文。独立图片用 image，内嵌图用 diagram。
 var TITLE = `我们把 KB-Bench 的一次跑分设计成一场可追溯的实验`;
 var META = `WhyJ Engineering · 2026/12/09`;
-var LEAD = `TL;DR  KB-Bench 评测的是 Model + Harness，Skill 与 Knowledge 是 Harness 内可以替换的组件。每次运行先冻结题目、预算和评分规则。Worker 负责执行，独立 Verifier 根据答卷判分，MLflow 帮我们沿着轨迹解释变化。这样，换一套知识索引后看到分数上涨，才有办法查清涨在哪些题上、运行多花了多少钱，以及这次成绩值得信到什么程度。`;
+var LEAD = `TL;DR  KB-Bench 评测的是 Model + Harness。为了判断更换 Skill 或 Knowledge 后的变化，我们先冻结题单、预算和评分规则，再由独立 Verifier 判分。榜单读取审核通过的评分，MLflow 留下排查所需的轨迹。`;
 var SECTIONS = [
   {
-    bodyHTML: `<p>假设知识库换了一版索引，榜单上的准确率从 72% 涨到 79%。过了一周，有人问七个百分点来自哪里。要回答这个问题，我们得先找回两次实际跑的题目、这两个索引的版本、模型快照、每道题的答案和检索轨迹。旧流程如果只保留组合名称、自由文本配置和客户端上传的 <code>pass</code>，其中几项可能已经随重提覆盖了。这组数字是设计示例。它暴露的是一个具体问题：榜单上的一行数据，承载不了一次实验的前提与证据。</p>`
+    bodyHTML: `<p>假设换了一版知识索引，同一组 100 道题的准确率从 72% 涨到 79%。七个百分点可能来自 11 道题由错变对、4 道题由对变错。哪些题变了？新索引是否找到了旧版没找过的证据？多跑的检索和模型调用花了多少钱？只留一行榜单记录，就很难回答这三个问题。</p>
+<p>上面的数字用于说明设计。v1 行为依据现有 CLI 文档，本文其余部分描述 v2 提案。现网接口、权限和 MLflow 部署仍待验证。</p>`
   },
   {
     id: `composition`,
     tocLabel: `评测对象与配置`,
     heading: `我们把 Model + Harness 固定为一次实验的对象`,
-    bodyHTML: `<p>同一模型接到不同 Harness，能看到的工具、能消费的上下文、能走完的步骤都会变化。即便模型和 Harness 名称都一样，替换 Skill 包或 Knowledge 索引，也可能改变答题路径。<strong>我们给实际生效的组合计算一个配置指纹，保留模型快照、Harness 版本、提示词与工具策略、Skill 内容和 Knowledge 快照。</strong>榜单可以继续按 Model 和 Harness 筛选，每项成绩能追溯到这套完整配置。</p>
-<p>Skill 和 Knowledge 在图里画成 Harness 内部的虚线框。它们有自己的版本，也可以单独替换。做 Knowledge 消融时，我们保留同一模型、Harness、题单和预算，只换索引。要看模型和 Harness 会不会互相放大或抵消，就把两列模型和两行 Harness 展开成四场条件一致的实验。滚动模型别名只有当时的观测记录，复跑时可能已换到另一个快照。Harbor 的 Job 和 Trial 划分提供了组织这类实验的参考。 <a href="https://docs.harborframework.com/core-concepts">Harbor Core Concepts</a></p>`
+    bodyHTML: `<p><strong>一条成绩对应一份实际执行的 Model + Harness 配置。</strong> 同一模型换个 Harness，看到的工具、上下文和执行步数都可能变。即便两个名字一样，换了 Skill 包或 Knowledge 索引也可能产出不同答案。因此 AgentConfig 记录模型快照、Harness 版本、提示词与工具策略，以及启用的 Skill 和 Knowledge 版本。只能拿到滚动模型别名时，记录当时的标识，复跑仍可能遇到模型变更。</p>
+<p>要测索引的影响，就固定模型、Harness 其他配置、题单和预算，只更换索引。要比较两个模型和两个 Harness 的搭配，就把四种组合排进同一份评测计划。编排上可以借鉴 Harbor 的粒度。一个 Job 可以组合模型、Agent 与任务，一个 Trial 记录某个 Agent 尝试完成单个任务的过程。 <a href="https://docs.harborframework.com/core-concepts#trial">Harbor · Job 与 Trial</a></p>`
   },
   {
     id: `figure-combination`,
@@ -2613,15 +2614,16 @@ var SECTIONS = [
     id: `frozen-plan`,
     tocLabel: `分母与预算`,
     heading: `我们在运行前就固定分母和预算`,
-    bodyHTML: `<p>v1 的 CLI SKILL 已能从代码仓库分发题集、跑题、检查逐题结果，再把指标提交给站点。实际答题规模应该由计划确定。如果一套题有 100 道，客户端只上传答对的 60 道，按上传数聚合会得到 60/60。<strong>计划提前固定 100 个预期 Trial，Verifier 确认 60 道正确时，系统显示 60% 的覆盖率和 60% 的实验准确率，缺失结果也一眼可见。</strong></p>
-<p>L1–L5 描述题目难度。Smoke、Capability、Regression、Full 和 Certified 决定这次跑哪些题、最多用多少资源、允许怎样重试、能公开多少反馈。开发时用小样本确认 Harness 能执行，再用固定题单做回归。正式评测使用隔离的隐藏集。公开题集便于快速调试，随包分发过的 Golden 也意味着它适合开发和复现。正式题的 Golden 单独存放，运行进程只拿本题输入，评分进程持有参考答案。代价是多维护一个发布流程，题目修订也得发新版本。换来的好处是旧成绩能继续按当时的口径解释。</p>`
+    bodyHTML: `<p><strong>评分分母由计划决定。</strong> v1 CLI 能分发题集并接收逐题结果。假设应跑 100 个 Trial，提交者只交来 60 个已经答对的结果，按上传数计算会得到 100%。v2 预先固定这 100 个 Trial，核验后同时显示 60% 覆盖率和 60% 的实验准确率。缺失的 Trial 可查，覆盖不足的提交无法进入正式榜单。</p>
+<p>题目难度 L1–L5 描述一道题有多难。Profile 决定一次运行的题单、预算、重试和反馈范围。Smoke 跑少量固定样本来检查接入，Capability 按专项选题，Regression 固定回归集，Full 跑完一个开发集，Certified 使用隔离的隐藏集和受控环境。冻结后如果需要修题或调整评分规则，就发布新版本，旧结果继续按原口径解释。</p>`
   },
   {
     id: `verification`,
     tocLabel: `评分与信任`,
     heading: `我们让可信评分和执行来源各有证据`,
-    bodyHTML: `<p>团队把第三方结果传进来很方便。v1 接收逐题 <code>pass</code> 并重算汇总，能纠正客户端合计出错。v2 多收一层可核验材料，至少要有答卷、配置和 manifest。客观题用固定规则判。单选比规范化后的选项，多选比集合，数值题按冻结的单位和容差判，检索证据另算。看到「答对且无检索命中」时，可以继续查模型是否直接给出答案。看到「命中但答错」时，可以回到生成或工具步骤找原因。两组信号为排查提供方向。</p>
-<p>Verifier 还要回答评分依据的边界。<strong>对一份外部答卷，它能复核答对了几道。</strong>平台亲自跑过这套 Model + Harness，才有自己的配置、输入和执行记录可以用来证明运行来源。上传一条外部 Trace 有助于诊断，信任等级随可验证的证据决定。Certified 再加隐藏集、冻结预算、完整覆盖和发布审核。这会抬高正式成绩的成本，所以外部团队仍可以快速上传产物，在对应等级下获得评分。 <a href="https://inspect.aisi.org.uk/scorers.html">Inspect AI Scorers</a> · <a href="https://docs.harborframework.com/tasks/separate-verifier">Harbor Separate Verifier</a></p>`
+    bodyHTML: `<p><strong>答卷能证明这份产物答对了多少题，执行记录才能支撑它由哪套组合生成。</strong> v1 接收逐题 <code>pass</code> 并重算汇总。v2 多收答案、证据和版本清单，由 Verifier 按冻结规则判分。单选比选项，多选比集合，数值题按单位和容差判断。Inspect AI 的 <code>match</code> 和 <code>choice</code> 展示了以规则判定精确匹配和选择题的一种实现。 <a href="https://inspect.aisi.org.uk/scorers.html">Inspect AI · 内置 Scorers</a></p>
+<p>参考证据命中与答案正确分开统计。命中了证据但答错，就查生成或工具步骤。答对但未命中时，再看轨迹能否解释答案的来源。正式题的参考答案只交给评分环境，Runner 交付待评分产物。Harbor 的独立 Verifier 采用相似的进程边界，让 Agent 通过 artifacts 交付评分输入。 <a href="https://docs.harborframework.com/tasks/separate-verifier#artifact-transfer">Harbor · 独立 Verifier 与产物传递</a></p>
+<p>外部答卷获得独立评分后，仍以产物评测的身份展示。平台在受控环境中运行时，还能记录实际使用的配置和执行来源。Certified 再检查隐藏集版本、预算、完整覆盖和发布审核。这样第三方可以快速交卷，需要正式排名时才承担受控运行的成本。</p>`
   },
   {
     id: `figure-evidence`,
@@ -2667,9 +2669,9 @@ var SECTIONS = [
     id: `architecture`,
     tocLabel: `语言与部署`,
     heading: `我们把 Python 留在评测核心，把长任务移出 API`,
-    bodyHTML: `<p>如果后端和 Web 都用 TypeScript，前后端共享类型更直接。KB-Bench 接下来反复改动的地方却集中在数据集冻结、Runner、确定性 Verifier 和追踪适配上。我们希望保留现有 Python 交付路径，并让 CLI、本地校验和服务端共用轻量的协议模块。Web 用 TypeScript，客户端从 OpenAPI 生成。这里仍有维护成本。Schema 的默认值、字段改名和错误码一旦漂移，外部脚本会先报错，所以生成客户端和兼容检查要进 CI。 <a href="https://fastapi.tiangolo.com/advanced/generate-clients/">FastAPI Generating SDKs</a> · <a href="https://docs.astral.sh/uv/guides/tools/">uv Using Tools</a></p>
-<p><strong>API 创建 Evaluation 后返回 ID，独立 Worker 领作业。</strong>这样一个慢 Harness、一次模型限流，或一批超时题可以在执行侧收拾。首期 Worker 与 API 共用一套 Python 核心和 PostgreSQL，分别启动，队列记录租约，超时回收任务时保留尝试记录。我们接受任务至少可能被领取两次，用数据库约束防止提交两份权威结果。Harness 自己用什么语言没有限制，适配器认的是子进程、HTTP 或容器的输入输出契约。</p>
-<p>CLI 也沿用这条边界。Agent 可以先看计划，再提交、按 ID 轮询、读取失败题。标准输出只有约定的 JSON，进度走 stderr，网络超时之后用同一个幂等键恢复。只查榜单或交答卷的用户，安装轻量 CLI 就够。旧 metrics 命令和新答卷协议并行迁移，先保存 v1 的兼容行为，再给 v2 增加不可变记录和独立评分。</p>`
+    bodyHTML: `<p><strong>Python CLI、Server 和 Worker 共用评测协议，TypeScript Web 通过 OpenAPI 接入。</strong> CLI 和服务端共用配置解析与校验规则，评测依赖留在 Worker 或本地 Runner。选择 Python 是为了沿用已有交付链路，并让评分、数据处理与运行适配共用代码。Web 从 FastAPI 生成的 OpenAPI 描述派生客户端，CI 再检查字段和错误码是否发生破坏性变化。 <a href="https://fastapi.tiangolo.com/advanced/generate-clients/#create-a-typescript-sdk">FastAPI · 生成 TypeScript 客户端</a></p>
+<p>CLI 可单独分发。Python 安装工具 <code>uv tool install</code> 可以为常用 CLI 配置持久的独立环境，内网仍需提供自己的包索引或离线包。 <a href="https://docs.astral.sh/uv/guides/tools/#installing-tools">uv · 安装命令行工具</a></p>
+<p>API 创建 Evaluation 后立即返回 ID。Worker 从数据库领作业，执行超时或模型限流由运行侧处理。租约过期时，任务可能被重新领取，数据库只接受当前租约提交的权威终态。Agent 调用 CLI 可以先预览计划，再提交、按 ID 查询结果。请求超时时，用同一个幂等键重试。旧的指标提交与新的答卷协议并行迁移。</p>`
   },
   {
     id: `figure-architecture`,
@@ -2743,26 +2745,15 @@ var SECTIONS = [
     id: `trace`,
     tocLabel: `轨迹与成本`,
     heading: `我们用轨迹追查分数、时间和费用一起变化的原因`,
-    bodyHTML: `<p><strong>评测配置在 MLflow 里对应一个 Run，每题的每次执行对应一个 Trace。</strong>把 Skill 加载、检索、工具调用和模型请求拆成 span，就能从一条失败记录跳到具体步骤。假如新索引多答对了七道题，先看这七题的参考证据有没有被检索到，再比较调用次数、token 和延迟。若七道题的增益主要出自两类题，还能回到固定题单做一次复测。轨迹提供排查路径，归因依赖控制条件与重复实验。 <a href="https://mlflow.org/docs/latest/genai/tracing/">MLflow Tracing</a> · <a href="https://docs.harborframework.com/jobs/loading-trajectories">Harbor Loading Trajectories</a></p>
-<p>存储也有一笔取舍。KB-Bench 保留封存的答卷、权威评分和执行日志。MLflow 处理检索和观察，暂时写不到时由后台补传，正式记录仍能查询。改一条数值容差，可以用同一答卷生成新 Assessment，历史评分继续留给旧版本的榜单。费用同时标出计量来源和覆盖比例。多跑一步换来更高准确率时，读者能看到成功数增加了多少、每次成功贵了多少。AscendGYM 将加速比、token 和估算费用一起呈现，给后续算子 track 提供了直接的参考。 <a href="https://github.com/SLAI-AITP/AscendGYM">AscendGYM</a> · <a href="https://cannbench.com/">CANN-Bench</a></p>`
+    bodyHTML: `<p><strong>PostgreSQL 保存权威评分，MLflow 保存脱敏轨迹和评分副本。</strong> 在本方案中，一次 Evaluation 对应一个 MLflow Run，每道题的每次执行对应一个 Trace。模型请求、检索和工具调用各自记录 span。MLflow 的 Trace 数据模型可以保存这些步骤的层级、用时和检索结果。 <a href="https://mlflow.org/docs/latest/genai/concepts/trace/#tracedata-container-of-spans">MLflow · Trace 与 Span 数据</a></p>
+<p>沿开头的例子，先找出由错变对的 11 题和由对变错的 4 题，看这些题是否检索到了不同的证据，再比较调用次数、token 与延迟。若变化集中在某两类题，就在固定题单上复测。若要接入 Harbor，ATIF 是可适配的轨迹格式。导入时要标明缺失字段，保留可核对的步骤。 <a href="https://docs.harborframework.com/jobs/loading-trajectories#run-level-loading">Harbor · ATIF 与原生轨迹</a></p>
+<p>成本也要沿同一批 Trial 比较。报告记录费用来源和可观测覆盖率，具备完整计量时再计算每次成功的成本。后续扩展到算子任务时，可参考 AscendGYM 在同一榜单并列展示加速比、token 和估算 API 成本的做法。 <a href="https://github.com/SLAI-AITP/AscendGYM#leaderboard">AscendGYM · Leaderboard 指标</a></p>`
   },
   {
     id: `takeaway`,
     tocLabel: `如何验证变化`,
     heading: `我们希望能用同一份记录解释下一次配对实验`,
-    bodyHTML: `<p>下一次换索引时，先冻结题单，再运行两个配置，最后找出从错变对和从对变错的题。假如两次的平均分一样，翻开每题轨迹和成本，仍可能看到一套配置拿回了复杂题、丢掉了原来很稳的基础题。<strong>一次评测应该留下足够的记录，让同事重做可比的实验，也让我们能查清一项收益发生在哪些题上、花掉了哪些资源。</strong></p>
-<p>这篇文章记录设计阶段的取舍。v1 行为依据既有 CLI 文档。现网接口、权限和 MLflow 部署均待验证，图示与数字均用于说明设计。</p>`
-  },
-  {
-    id: `references`,
-    tocLabel: `参考资料`,
-    heading: `参考资料`,
-    bodyHTML: `<ul>
-<li>Harbor 的实验编排、隔离验证与轨迹模型。<a href="https://docs.harborframework.com/core-concepts">Core Concepts</a> · <a href="https://docs.harborframework.com/tasks/separate-verifier">Separate Verifier</a> · <a href="https://docs.harborframework.com/jobs/loading-trajectories">Loading Trajectories</a></li>
-<li>Scorer 和 Trace 的公开文档。<a href="https://inspect.aisi.org.uk/scorers.html">Inspect AI Scorers</a> · <a href="https://mlflow.org/docs/latest/genai/concepts/trace/">MLflow Trace Concepts</a></li>
-<li>CLI 分发和 Web SDK 生成。<a href="https://docs.astral.sh/uv/guides/tools/">uv Using Tools</a> · <a href="https://fastapi.tiangolo.com/advanced/generate-clients/">FastAPI Generating SDKs</a></li>
-<li>算子评测的后续参考。<a href="https://cannbench.com/">CANN-Bench</a> · <a href="https://github.com/SLAI-AITP/AscendGYM">AscendGYM</a></li>
-</ul>`
+    bodyHTML: `<p><strong>下一次换索引时，先跑一组只改变索引的配对实验。</strong> 固定模型、题单、预算和评分规则，保存两边的逐题结果。即使总体准确率一样，也能看出哪套配置补上了难题、丢掉了哪些原本答对的题，以及每次成功多花了多少资源。</p>`
   }
 ];
 
