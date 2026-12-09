@@ -2556,37 +2556,54 @@ var SECTIONS = [
   },
   {
     id: `figure-combination`,
-    caption: `Figure 1. The evaluation binds a plan to an agent configuration`,
-    description: `设计示意。一次 Evaluation 同时绑定一份冻结计划和一套 AgentConfig。虚线框内的 Skill 与 Knowledge 从属于 Harness。固定计划后，替换其中一个组件就能形成可配对的实验。`,
-    diagram: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 356" role="img" aria-label="组合身份示意。冻结计划和 AgentConfig 共同指向一次 Evaluation。AgentConfig 描述 Model 和 Harness，Harness 内的 Skill 和 Knowledge 是可替换组件。" style="display:block;width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif">
-<title>组合身份示意。冻结计划和 AgentConfig 共同指向一次 Evaluation。AgentConfig 描述 Model 和 Harness，Harness 内的 Skill 和 Knowledge 是可替换组件。</title>
-<defs><marker id="combo-open" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 7.5 4.5 1 8" fill="none" stroke="#5D625A" stroke-width="1.3"/></marker><marker id="combo-accent" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 7.5 4.5 1 8" fill="none" stroke="#C45A20" stroke-width="1.3"/></marker></defs>
-<rect width="760" height="356" rx="8" fill="#EEEDE4"/>
-<rect x="14" y="14" width="732" height="328" rx="5" fill="#F9F8F3"/>
-<rect x="36" y="128" width="688" height="196" rx="6" fill="#F9F8F3" stroke="#99998F" stroke-width="1.2"/>
-<text x="50" y="150" text-anchor="start" font-size="15" font-weight="600" fill="#30302D">Agent under test</text>
-<rect x="270" y="160" width="430" height="144" rx="6" fill="#F9F8F3" stroke="#99998F" stroke-width="1.2"/>
-<text x="284" y="182" text-anchor="start" font-size="15" font-weight="600" fill="#30302D">Harness</text>
-<rect x="63" y="213" width="153" height="48" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.7"/>
-<text x="139.5" y="242.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Model</text>
-<rect x="291" y="213" width="146" height="48" rx="5" fill="#F9E5D2" stroke="#99998F" stroke-width="1.2"/>
-<text x="364.0" y="242.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Agent Loop</text>
-<rect x="530" y="192" width="145" height="40" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="602.5" y="217.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Skill</text>
-<rect x="530" y="247" width="145" height="40" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="602.5" y="272.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Knowledge</text>
-<rect x="44" y="53" width="152" height="48" rx="5" fill="#E9EBEF" stroke="#99998F" stroke-width="1.2"/>
-<text x="120.0" y="82.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Frozen Plan</text>
-<rect x="274" y="53" width="170" height="48" rx="5" fill="#E9EBEF" stroke="#C45A20" stroke-width="1.7"/>
-<text x="359.0" y="82.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">AgentConfig</text>
-<rect x="563" y="53" width="151" height="48" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
-<text x="638.5" y="82.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Evaluation</text>
-<path d="M196 70 H225 V32 H637 V53" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#combo-open)"/>
-<path d="M444 77 H563" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#combo-accent)"/>
-<path d="M359 101 V128" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#combo-open)"/>
-<path d="M291 237 H216" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#combo-open)"/>
-<path d="M437 225 H468 V212 H530" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#combo-open)" stroke-dasharray="4 4"/>
-<path d="M437 249 H468 V267 H530" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#combo-open)" stroke-dasharray="4 4"/>
+    caption: `Figure 1. KB-Bench Logical Architecture`,
+    description: `按前序架构草图重绘。上方是 Model + Harness，虚线框标出 Harness 内可替换的 Skill 与 Knowledge。由上往下依次是接入层、以四类资源描述评测的控制面、执行与追踪，以及结果展示。榜单读取平台复核后的评分，MLflow 提供实验对比与失败分析的轨迹。MCP 是可选接入方案。`,
+    diagram: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 579" role="img" aria-label="逻辑架构。从 Model 加 Harness、CLI 与 API 到评测控制面。Worker 与 MLflow 的输出分别支持榜单、实验对比和失败分析。" style="display:block;width:100%;height:auto;font-family:Inter,Segoe UI,Arial,sans-serif">
+<title>逻辑架构。从 Model 加 Harness、CLI 与 API 到评测控制面。Worker 与 MLflow 的输出分别支持榜单、实验对比和失败分析。</title>
+<defs><marker id="kb-logical-arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1.5 1.5 8 5 1.5 8.5" fill="none" stroke="#60665C" stroke-width="1.5"/></marker></defs>
+<rect x="0" y="0" width="920" height="579" rx="8" fill="#EEEDE4" stroke="none" stroke-width="1.4"/>
+<rect x="13" y="13" width="894" height="553" rx="6" fill="#F9F8F3" stroke="none" stroke-width="1.4"/>
+<rect x="34" y="29" width="852" height="131" rx="6" fill="#F9F8F3" stroke="#73766B" stroke-width="1.4"/>
+<text x="51" y="57" text-anchor="start" font-size="21" font-weight="600" fill="#30302D">Agent Under Test</text>
+<rect x="53" y="76" width="194" height="67" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.4"/>
+<text x="150.0" y="116.5" text-anchor="middle" font-size="24" font-weight="600" fill="#30302D">Model</text>
+<text x="267" y="117" text-anchor="middle" font-size="25" font-weight="600" fill="#30302D">+</text>
+<rect x="287" y="66" width="580" height="77" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="302" y="89" text-anchor="start" font-size="19" font-weight="600" fill="#30302D">Harness</text>
+<rect x="302" y="100" width="185" height="32" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="394.5" y="123.0" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Loop / Tools</text>
+<rect x="500" y="100" width="163" height="32" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="581.5" y="123.0" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Skill</text>
+<rect x="676" y="100" width="175" height="32" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="763.5" y="123.0" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Knowledge</text>
+<rect x="34" y="193" width="852" height="49" rx="5" fill="#E9EBEF" stroke="#73766B" stroke-width="1.4"/>
+<text x="460.0" y="224.5" text-anchor="middle" font-size="22" font-weight="600" fill="#30302D">CLI / MCP / REST API</text>
+<rect x="34" y="275" width="852" height="98" rx="6" fill="#F9F8F3" stroke="#C45A20" stroke-width="1.4"/>
+<text x="51" y="303" text-anchor="start" font-size="21" font-weight="600" fill="#30302D">Evaluation Control Plane</text>
+<rect x="53" y="320" width="193" height="36" rx="5" fill="#E9EBEF" stroke="#73766B" stroke-width="1.4"/>
+<text x="149.5" y="345.0" text-anchor="middle" font-size="18" font-weight="600" fill="#30302D">Dataset</text>
+<rect x="260" y="320" width="193" height="36" rx="5" fill="#E9EBEF" stroke="#73766B" stroke-width="1.4"/>
+<text x="356.5" y="345.0" text-anchor="middle" font-size="18" font-weight="600" fill="#30302D">AgentConfig</text>
+<rect x="467" y="320" width="193" height="36" rx="5" fill="#E9EBEF" stroke="#73766B" stroke-width="1.4"/>
+<text x="563.5" y="345.0" text-anchor="middle" font-size="18" font-weight="600" fill="#30302D">Job / Trial</text>
+<rect x="674" y="320" width="193" height="36" rx="5" fill="#E9EBEF" stroke="#73766B" stroke-width="1.4"/>
+<text x="770.5" y="345.0" text-anchor="middle" font-size="18" font-weight="600" fill="#30302D">Profile</text>
+<rect x="34" y="417" width="410" height="74" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.4"/>
+<text x="239.0" y="450.0" text-anchor="middle" font-size="22" font-weight="600" fill="#30302D">Evaluation Worker</text>
+<text x="239.0" y="474.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Runner · Trusted Verifier</text>
+<rect x="476" y="417" width="410" height="74" rx="5" fill="#EEEFDF" stroke="#73766B" stroke-width="1.4"/>
+<text x="681.0" y="450.0" text-anchor="middle" font-size="22" font-weight="600" fill="#30302D">MLflow</text>
+<text x="681.0" y="474.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Run · Trace · Assessment</text>
+<rect x="34" y="524" width="852" height="34" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="460.0" y="548.0" text-anchor="middle" font-size="19" font-weight="600" fill="#30302D">Leaderboard  ·  Experiment Compare  ·  Failure Analysis</text>
+<path d="M460 160 V193" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-logical-arrow)"/>
+<path d="M460 242 V275" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-logical-arrow)"/>
+<path d="M460 373 V393 H239 V417" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-logical-arrow)"/>
+<path d="M460 393 H681 V417" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-logical-arrow)"/>
+<path d="M444 454 H476" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-logical-arrow)"/>
+<path d="M239 491 V508 H460" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round"/>
+<path d="M681 491 V508 H460" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round"/>
+<path d="M460 508 V524" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-logical-arrow)"/>
 </svg>`
   },
   {
@@ -2653,62 +2670,61 @@ var SECTIONS = [
   },
   {
     id: `figure-architecture`,
-    caption: `Figure 3. The API schedules work, and the Worker executes it`,
-    description: `设计示意。API 和 Worker 通过作业记录交接，评测进程与 Golden 隔离。Verifier 将判定写回评分记录，MLflow 接收脱敏轨迹。虚线框标出 Harness 内部的可选组件。`,
-    diagram: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 622" role="img" aria-label="架构示意。Python CLI 和 TypeScript Web 请求 Python API。Worker 领取冻结任务并运行 Model + Harness。独立 Verifier 读取 Golden，MLflow 接收脱敏 Trace。" style="display:block;width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif">
-<title>架构示意。Python CLI 和 TypeScript Web 请求 Python API。Worker 领取冻结任务并运行 Model + Harness。独立 Verifier 读取 Golden，MLflow 接收脱敏 Trace。</title>
-<defs><marker id="arch-open" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 7.5 4.5 1 8" fill="none" stroke="#5D625A" stroke-width="1.3"/></marker><marker id="arch-accent" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 7.5 4.5 1 8" fill="none" stroke="#C45A20" stroke-width="1.3"/></marker></defs>
-<rect width="760" height="622" rx="8" fill="#EEEDE4"/>
-<rect x="14" y="14" width="732" height="594" rx="5" fill="#F9F8F3"/>
-<rect x="37" y="362" width="404" height="226" rx="6" fill="#F9F8F3" stroke="#99998F" stroke-width="1.2"/>
-<text x="51" y="384" text-anchor="start" font-size="15" font-weight="600" fill="#30302D">Agent under test</text>
-<rect x="56" y="405" width="366" height="112" rx="6" fill="#F9F8F3" stroke="#99998F" stroke-width="1.2"/>
-<text x="70" y="427" text-anchor="start" font-size="15" font-weight="600" fill="#30302D">Harness</text>
-<rect x="73" y="445" width="123" height="43" rx="5" fill="#F9E5D2" stroke="#99998F" stroke-width="1.2"/>
-<text x="134.5" y="471.94" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Agent Loop</text>
-<rect x="221" y="445" width="76" height="43" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="259.0" y="471.6" text-anchor="middle" font-size="15" font-weight="600" fill="#30302D">Skill</text>
-<rect x="314" y="445" width="91" height="43" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="359.5" y="471.6" text-anchor="middle" font-size="15" font-weight="600" fill="#30302D">Knowledge</text>
-<rect x="73" y="535" width="123" height="38" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.7"/>
-<text x="134.5" y="559.44" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Model</text>
-<rect x="41" y="40" width="155" height="49" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
-<text x="118.5" y="70.28" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Python CLI</text>
-<rect x="242" y="40" width="171" height="49" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
-<text x="327.5" y="70.28" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">TypeScript Web</text>
-<rect x="135" y="124" width="185" height="55" rx="5" fill="#E9EBEF" stroke="#99998F" stroke-width="1.2"/>
-<text x="227.5" y="157.28" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Python API</text>
-<ellipse cx="603.5" cy="151.0" rx="115.5" ry="39.0" fill="#EEEFDF" stroke="#99998F" stroke-width="1.2"/>
-<text x="603.5" y="147.0" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">PostgreSQL</text>
-<text x="603.5" y="166.0" text-anchor="middle" font-size="13" font-weight="400" fill="#30302D">Plan · Queue · Score</text>
-<rect x="135" y="239" width="185" height="58" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.7"/>
-<text x="227.5" y="263.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Evaluation</text>
-<text x="227.5" y="283.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Worker</text>
-<rect x="488" y="239" width="231" height="58" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.7"/>
-<text x="603.5" y="273.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Trusted Verifier</text>
-<rect x="520" y="351" width="171" height="48" rx="5" fill="#EEEFDF" stroke="#99998F" stroke-width="1.2"/>
-<text x="605.5" y="380.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Private Golden</text>
-<rect x="520" y="470" width="171" height="48" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
-<text x="605.5" y="499.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">MLflow</text>
-<path d="M119 89 V104 H177 V124" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<path d="M328 89 V104 H278 V124" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<path d="M320 151 H488" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<path d="M551 185 V209 H227 V239" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<text x="375" y="201" text-anchor="middle" font-size="13" font-weight="400" fill="#30302D">Job lease</text>
-<path d="M320 257 H488" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#arch-accent)"/>
-<text x="405" y="248" text-anchor="middle" font-size="13" font-weight="400" fill="#30302D">Answer bundle</text>
-<path d="M651 239 V187" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#arch-accent)"/>
-<text x="665" y="220" text-anchor="start" font-size="13" font-weight="400" fill="#30302D">Score</text>
-<path d="M607 351 V297" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<path d="M320 280 H472 V494 H520" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#arch-accent)"/>
-<text x="483" y="449" text-anchor="start" font-size="13" font-weight="400" fill="#30302D">Redacted trace</text>
-<path d="M180 297 V362" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<text x="172" y="336" text-anchor="end" font-size="13" font-weight="400" fill="#30302D">Task</text>
-<path d="M283 362 V297" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#arch-accent)"/>
-<text x="293" y="336" text-anchor="start" font-size="13" font-weight="400" fill="#30302D">Answer</text>
-<path d="M135 488 V535" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)"/>
-<path d="M196 459 H221" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)" stroke-dasharray="4 4"/>
-<path d="M196 477 H208 V501 H357 V488" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#arch-open)" stroke-dasharray="4 4"/>
+    caption: `Figure 3. KB-Bench Deployment Architecture`,
+    description: `按推荐技术架构草图重绘。Server 与 Worker 共用 Python 核心，分别启动，通过 PostgreSQL 作业记录交接。图中的 Runner 与 Verifier 分工保留，Verifier 读取私有 Golden，实际执行环境与它隔离。MLflow 保存追踪等观察记录。MCP、Harbor 及 Code/NPU 评分属于后续适配范围。`,
+    diagram: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 603" role="img" aria-label="推荐部署架构。React Web、Python CLI 和 Agent 或 MCP 进入 Python Server，独立 Worker 通过 Runner Adapter 执行并用 Trusted Verifier 评分。PostgreSQL 保存评测状态，MLflow 保存观察记录。" style="display:block;width:100%;height:auto;font-family:Inter,Segoe UI,Arial,sans-serif">
+<title>推荐部署架构。React Web、Python CLI 和 Agent 或 MCP 进入 Python Server，独立 Worker 通过 Runner Adapter 执行并用 Trusted Verifier 评分。PostgreSQL 保存评测状态，MLflow 保存观察记录。</title>
+<defs><marker id="kb-deployment-arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1.5 1.5 8 5 1.5 8.5" fill="none" stroke="#60665C" stroke-width="1.5"/></marker></defs>
+<rect x="0" y="0" width="920" height="603" rx="8" fill="#EEEDE4" stroke="none" stroke-width="1.4"/>
+<rect x="13" y="13" width="894" height="577" rx="6" fill="#F9F8F3" stroke="none" stroke-width="1.4"/>
+<rect x="34" y="30" width="268" height="66" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="168.0" y="59.0" text-anchor="middle" font-size="21" font-weight="600" fill="#30302D">Web UI</text>
+<text x="168.0" y="83.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">TypeScript · React</text>
+<rect x="326" y="30" width="268" height="66" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="460.0" y="59.0" text-anchor="middle" font-size="21" font-weight="600" fill="#30302D">KB-Bench CLI</text>
+<text x="460.0" y="83.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Python · Typer</text>
+<rect x="618" y="30" width="268" height="66" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="752.0" y="59.0" text-anchor="middle" font-size="21" font-weight="600" fill="#30302D">Agent / MCP</text>
+<text x="752.0" y="83.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Any Language</text>
+<rect x="34" y="144" width="852" height="149" rx="6" fill="#F9F8F3" stroke="#C45A20" stroke-width="1.4"/>
+<text x="51" y="172" text-anchor="start" font-size="21" font-weight="600" fill="#30302D">KB-Bench Server · Python</text>
+<rect x="53" y="185" width="814" height="32" rx="5" fill="#E9EBEF" stroke="#73766B" stroke-width="1.4"/>
+<text x="460.0" y="208.0" text-anchor="middle" font-size="18" font-weight="600" fill="#30302D">FastAPI  ·  OpenAPI  ·  Pydantic</text>
+<rect x="53" y="232" width="147" height="42" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="126.5" y="260.0" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Dataset</text>
+<rect x="214" y="232" width="147" height="42" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="287.5" y="260.0" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">AgentConfig</text>
+<rect x="375" y="232" width="147" height="42" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="448.5" y="260.0" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Evaluation</text>
+<rect x="536" y="232" width="147" height="42" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="609.5" y="260.0" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Submission</text>
+<rect x="697" y="232" width="170" height="42" rx="5" fill="#EDEDE4" stroke="#73766B" stroke-width="1.4"/>
+<text x="782.0" y="260.0" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Leaderboard</text>
+<rect x="34" y="342" width="551" height="135" rx="6" fill="#F9F8F3" stroke="#C45A20" stroke-width="1.4"/>
+<text x="51" y="370" text-anchor="start" font-size="21" font-weight="600" fill="#30302D">Evaluation Worker · Python</text>
+<rect x="53" y="389" width="247" height="68" rx="5" fill="#F9E5D2" stroke="#73766B" stroke-width="1.4"/>
+<text x="176.5" y="419.0" text-anchor="middle" font-size="19" font-weight="600" fill="#30302D">Runner Adapter</text>
+<text x="176.5" y="443.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Harbor / External</text>
+<rect x="316" y="389" width="250" height="68" rx="5" fill="#F9E5D2" stroke="#73766B" stroke-width="1.4"/>
+<text x="441.0" y="419.0" text-anchor="middle" font-size="19" font-weight="600" fill="#30302D">Trusted Verifier</text>
+<text x="441.0" y="443.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Objective / Code / NPU</text>
+<rect x="614" y="342" width="272" height="135" rx="5" fill="#EEEFDF" stroke="#73766B" stroke-width="1.4"/>
+<text x="750" y="373" text-anchor="middle" font-size="22" font-weight="600" fill="#30302D">PostgreSQL</text>
+<text x="750" y="403" text-anchor="middle" font-size="16" font-weight="400" fill="#30302D">Job / Trial State</text>
+<text x="750" y="424" text-anchor="middle" font-size="16" font-weight="400" fill="#30302D">Dataset Metadata</text>
+<text x="750" y="445" text-anchor="middle" font-size="16" font-weight="400" fill="#30302D">Submission History</text>
+<rect x="34" y="525" width="551" height="54" rx="5" fill="#EEEFDF" stroke="#73766B" stroke-width="1.4"/>
+<text x="309.5" y="548.0" text-anchor="middle" font-size="20" font-weight="600" fill="#30302D">MLflow</text>
+<text x="309.5" y="572.0" text-anchor="middle" font-size="15" font-weight="400" fill="#30302D">Run · Trace · Assessment · Artifacts</text>
+<path d="M168 96 V119 H460" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round"/>
+<path d="M752 96 V119 H460" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round"/>
+<path d="M460 96 V144" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-deployment-arrow)"/>
+<path d="M309 293 V342" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-deployment-arrow)"/>
+<text x="323" y="323" text-anchor="start" font-size="14" font-weight="400" fill="#30302D">Schedule</text>
+<path d="M750 293 V342" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-deployment-arrow)"/>
+<path d="M585 421 H614" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-deployment-arrow)"/>
+<path d="M176 457 V525" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-deployment-arrow)"/>
+<path d="M441 457 V525" fill="none" stroke="#60665C" stroke-width="1.55" stroke-linejoin="round" marker-end="url(#kb-deployment-arrow)"/>
 </svg>`
   },
   {
