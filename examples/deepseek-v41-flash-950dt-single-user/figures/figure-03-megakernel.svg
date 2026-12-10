@@ -1,47 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="MegaKernel moves fine-grained Cube and Vector overlap inside one kernel">
-<title>MegaKernel moves fine-grained Cube and Vector overlap inside one kernel</title>
-<defs>
-  <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#718A7C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
-  <marker id="arrow-gray" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#99998F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
-</defs>
-<rect width="1600" height="900" fill="#EEEDE4"/>
-<rect x="42" y="42" width="1516" height="816" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
-
-<rect x="78" y="120" width="640" height="650" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
-<text x="398" y="170" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="32" font-weight="650" fill="#41413B">多 Stream：整算子并发</text>
-<text x="125" y="245" text-anchor="start" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Cube</text>
-<text x="125" y="445" text-anchor="start" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Vector</text>
-<rect x="250" y="205" width="205" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
-<text x="352" y="248" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="600" fill="#41413B">Router score</text>
-<rect x="250" y="405" width="205" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
-<text x="352" y="448" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="600" fill="#41413B">Input quant</text>
-<rect x="500" y="205" width="175" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
-<text x="587" y="248" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="600" fill="#41413B">Shared proj.</text>
-<rect x="500" y="405" width="175" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
-<text x="587" y="448" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="600" fill="#41413B">TopK route</text>
-<path d="M455 258 H482 V365 H500" fill="none" stroke="#99998F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 7" marker-end="url(#arrow-gray)"/>
-<path d="M455 458 H482 V365 H500" fill="none" stroke="#99998F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 7" marker-end="url(#arrow-gray)"/>
-<text x="450" y="560" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="600" fill="#B77B53">多次启动与跨流同步</text>
-<text x="450" y="608" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">短 Kernel 下，调度空泡占比上升</text>
-<rect x="770" y="120" width="750" height="650" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
-<text x="1145" y="170" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="32" font-weight="650" fill="#41413B">MegaKernel：核内按依赖编排</text>
-<rect x="820" y="215" width="650" height="475" rx="12" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
-<text x="860" y="260" text-anchor="start" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#718A7C">一次 Kernel 启动</text>
-<rect x="875" y="305" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/>
-<text x="997" y="350" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Cube</text>
-<text x="997" y="395" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Router score</text>
-<rect x="1170" y="305" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/>
-<text x="1292" y="350" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Vector</text>
-<text x="1292" y="395" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Input quant</text>
-<text x="1145" y="470" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="450" fill="#77756D">依赖就绪后进入下一阶段</text>
-<rect x="875" y="505" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/>
-<text x="997" y="550" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Cube</text>
-<text x="997" y="595" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Shared expert</text>
-<rect x="1170" y="505" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/>
-<text x="1292" y="550" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Vector</text>
-<text x="1292" y="595" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">TopK route</text>
-<path d="M997 435 V480 H997 V500" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<path d="M1292 435 V480 H1292 V500" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="1145" y="735" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="600" fill="#718A7C">减少 launch / stream wait，把并行窗口留在核内</text>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="MegaKernel moves fine-grained Cube and Vector overlap inside one kernel"><title>MegaKernel moves fine-grained Cube and Vector overlap inside one kernel</title><defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#718A7C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="arrow-gray" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#99998F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect width="1600" height="900" fill="#EEEDE4"/><rect x="42" y="42" width="1516" height="816" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
+<rect x="78" y="120" width="640" height="650" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/><text x="398" y="170" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="32" font-weight="650" fill="#41413B">Multi-stream scheduling</text><text x="125" y="245" text-anchor="start" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Cube</text><text x="125" y="445" text-anchor="start" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Vector</text>
+<rect x="250" y="205" width="205" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/><text x="352" y="248" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="600" fill="#41413B">Router score</text><rect x="250" y="405" width="205" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/><text x="352" y="448" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="600" fill="#41413B">Input quant</text>
+<rect x="500" y="205" width="175" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/><text x="587" y="248" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="23" font-weight="600" fill="#41413B">Shared proj.</text><rect x="500" y="405" width="175" height="105" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/><text x="587" y="448" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="24" font-weight="600" fill="#41413B">TopK route</text>
+<path d="M455 258 H482 V365 H500" fill="none" stroke="#99998F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 7" marker-end="url(#arrow-gray)"/><path d="M455 458 H482 V365 H500" fill="none" stroke="#99998F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 7" marker-end="url(#arrow-gray)"/>
+<text x="450" y="560" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="600" fill="#B77B53">Cross-stream wait</text><text x="450" y="608" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">Repeated launches for short kernels</text>
+<rect x="770" y="120" width="750" height="650" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/><text x="1145" y="170" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="32" font-weight="650" fill="#41413B">MegaKernel: fine-grained in-kernel schedule</text><rect x="820" y="215" width="650" height="475" rx="12" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/><text x="860" y="260" text-anchor="start" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#718A7C">One kernel launch</text>
+<rect x="875" y="305" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/><text x="997" y="350" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Cube</text><text x="997" y="395" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Router score</text>
+<rect x="1170" y="305" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/><text x="1292" y="350" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Vector</text><text x="1292" y="395" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Input quant</text>
+<text x="1145" y="470" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="450" fill="#77756D">Dependencies resolve inside the kernel</text>
+<rect x="875" y="505" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/><text x="997" y="550" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Cube</text><text x="997" y="595" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Shared expert</text>
+<rect x="1170" y="505" width="245" height="130" rx="9" fill="#F9F8F3" stroke="#718A7C" stroke-width="2"/><text x="1292" y="550" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="650" fill="#41413B">Vector</text><text x="1292" y="595" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">TopK routing</text>
+<path d="M997 435 V480 H997 V500" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M1292 435 V480 H1292 V500" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1145" y="735" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="600" fill="#718A7C">Less launch overhead and stream synchronization</text>
 </svg>
