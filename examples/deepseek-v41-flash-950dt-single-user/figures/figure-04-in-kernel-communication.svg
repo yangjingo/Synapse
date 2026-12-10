@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="In-kernel communication: symmetric memory, ready signal, vector-core reduction, and read completion">
+<title>In-kernel communication: symmetric memory, ready signal, vector-core reduction, and read completion</title>
+<defs>
+  <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#718A7C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="arrow-gray" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#99998F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect width="1600" height="900" fill="#EEEDE4"/>
+<rect x="42" y="42" width="1516" height="816" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
+
+<rect x="85" y="150" width="330" height="225" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="250" y="205" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="32" font-weight="650" fill="#41413B">Ranks 0–7</text>
+<text x="250" y="260" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="400" fill="#41413B">写入本卡 partial</text>
+<text x="250" y="310" text-anchor="#718A7C" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="400" fill="#41413B">发布 ready</text>
+<rect x="610" y="150" width="380" height="225" rx="12" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="800" y="205" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="31" font-weight="650" fill="#41413B">Symmetric memory</text>
+<text x="800" y="260" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="400" fill="#41413B">每个 Rank 的输出槽</text>
+<text x="800" y="310" text-anchor="#77756D" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">Peer-visible buffer</text>
+<rect x="1180" y="150" width="330" height="225" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="1345" y="205" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="31" font-weight="650" fill="#41413B">Vector cores</text>
+<text x="1345" y="260" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="400" fill="#41413B">并行 Pull 数据分片</text>
+<text x="1345" y="310" text-anchor="#718A7C" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="400" fill="#41413B">按固定顺序求和</text>
+<path d="M415 250 H604" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="510" y="220" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="20" font-weight="500" fill="#77756D">payload</text>
+<path d="M990 250 H1174" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1080" y="220" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="20" font-weight="500" fill="#77756D">remote read</text>
+<path d="M415 325 H520 V400 H1345 V380" fill="none" stroke="#99998F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7" marker-end="url(#arrow-gray)"/>
+<text x="820" y="430" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="500" fill="#77756D">ready：所有写入方发布数据可读状态</text>
+<rect x="1180" y="500" width="330" height="180" rx="12" fill="#F1E5DA" stroke="#B77B53" stroke-width="2"/>
+<text x="1345" y="555" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Fixed-order reduce</text>
+<text x="1345" y="605" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="23" font-weight="400" fill="#41413B">完成本轮归约</text>
+<path d="M1345 375 V493" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="610" y="500" width="380" height="180" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="800" y="555" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="29" font-weight="650" fill="#41413B">read_done ACK</text>
+<text x="800" y="605" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#41413B">所有读取结束后才可覆写</text>
+<path d="M1180 590 H996" fill="none" stroke="#B77B53" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="85" y="500" width="330" height="180" rx="12" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="250" y="555" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="29" font-weight="650" fill="#41413B">Buffer reuse</text>
+<text x="250" y="605" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#41413B">收到 read_done 后释放</text>
+<path d="M610 590 H421" fill="none" stroke="#99998F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 7" marker-end="url(#arrow-gray)"/>
+<rect x="610" y="730" width="900" height="75" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="1060" y="778" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="600" fill="#718A7C">Reduce → Residual → Norm → Next Attention（同一连续执行程序）</text>
+<path d="M1345 680 V710 H1060 V724" fill="none" stroke="#718A7C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+
+</svg>

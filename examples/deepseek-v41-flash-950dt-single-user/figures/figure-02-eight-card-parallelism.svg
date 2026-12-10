@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Eight-card division of labor: TP for MoE and paired Indexer/QKV work">
+<title>Eight-card division of labor: TP for MoE and paired Indexer/QKV work</title>
+<defs>
+  <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#718A7C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="arrow-gray" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="10" refY="6.5" orient="auto"><path d="M2 2 L10 6.5 L2 11" fill="none" stroke="#99998F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect width="1600" height="900" fill="#EEEDE4"/>
+<rect x="42" y="42" width="1516" height="816" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
+<text x="92" y="105" text-anchor="start" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="31" font-weight="650" fill="#41413B">MoE 层：八卡 TP 将每个激活专家的矩阵计算切分到所有 Rank</text>
+<rect x="78" y="135" width="1442" height="220" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
+<rect x="98" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="173" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 0</text>
+<text x="173" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="274" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="349" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 1</text>
+<text x="349" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="450" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="525" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 2</text>
+<text x="525" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="626" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="701" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 3</text>
+<text x="701" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="802" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="877" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 4</text>
+<text x="877" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="978" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="1053" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 5</text>
+<text x="1053" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="1154" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="1229" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 6</text>
+<text x="1229" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><rect x="1330" y="190" width="150" height="100" rx="9" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="1405" y="230" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="26" font-weight="650" fill="#41413B">Rank 7</text>
+<text x="1405" y="267" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#77756D">expert slice</text><text x="92" y="420" text-anchor="start" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="31" font-weight="650" fill="#41413B">Indexer 层：四组配对，把索引计算与 QKV 准备放进同一时间窗</text>
+<rect x="78" y="450" width="1442" height="355" rx="12" fill="#F9F8F3" stroke="#D8D5CB" stroke-width="2"/>
+<rect x="96" y="505" width="330" height="250" rx="10" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="261" y="545" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Pair 1</text>
+<rect x="114" y="575" width="132" height="112" rx="8" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="180" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank A</text>
+<text x="180" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#41413B">Indexer</text>
+<rect x="276" y="575" width="132" height="112" rx="8" fill="#F1E5DA" stroke="#B77B53" stroke-width="2"/>
+<text x="342" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank B</text>
+<text x="342" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="21" font-weight="400" fill="#41413B">QKV prep</text>
+<path d="M246 630 H273" fill="none" stroke="#718A7C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="261" y="720" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="19" font-weight="450" fill="#77756D">A 发送 index → B 执行 sparse attention</text><rect x="452" y="505" width="330" height="250" rx="10" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="617" y="545" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Pair 2</text>
+<rect x="470" y="575" width="132" height="112" rx="8" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="536" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank A</text>
+<text x="536" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#41413B">Indexer</text>
+<rect x="632" y="575" width="132" height="112" rx="8" fill="#F1E5DA" stroke="#B77B53" stroke-width="2"/>
+<text x="698" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank B</text>
+<text x="698" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="21" font-weight="400" fill="#41413B">QKV prep</text>
+<path d="M602 630 H629" fill="none" stroke="#718A7C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="617" y="720" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="19" font-weight="450" fill="#77756D">A 发送 index → B 执行 sparse attention</text><rect x="808" y="505" width="330" height="250" rx="10" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="973" y="545" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Pair 3</text>
+<rect x="826" y="575" width="132" height="112" rx="8" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="892" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank A</text>
+<text x="892" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#41413B">Indexer</text>
+<rect x="988" y="575" width="132" height="112" rx="8" fill="#F1E5DA" stroke="#B77B53" stroke-width="2"/>
+<text x="1054" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank B</text>
+<text x="1054" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="21" font-weight="400" fill="#41413B">QKV prep</text>
+<path d="M958 630 H985" fill="none" stroke="#718A7C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="973" y="720" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="19" font-weight="450" fill="#77756D">A 发送 index → B 执行 sparse attention</text><rect x="1164" y="505" width="330" height="250" rx="10" fill="#EDEDE4" stroke="#99998F" stroke-width="2"/>
+<text x="1329" y="545" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="25" font-weight="650" fill="#77756D">Pair 4</text>
+<rect x="1182" y="575" width="132" height="112" rx="8" fill="#E3EAE4" stroke="#718A7C" stroke-width="2"/>
+<text x="1248" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank A</text>
+<text x="1248" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="22" font-weight="400" fill="#41413B">Indexer</text>
+<rect x="1344" y="575" width="132" height="112" rx="8" fill="#F1E5DA" stroke="#B77B53" stroke-width="2"/>
+<text x="1410" y="615" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="24" font-weight="650" fill="#41413B">Rank B</text>
+<text x="1410" y="652" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="21" font-weight="400" fill="#41413B">QKV prep</text>
+<path d="M1314 630 H1341" fill="none" stroke="#718A7C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1329" y="720" text-anchor="middle" font-family="Inter,Microsoft YaHei,Arial,sans-serif" font-size="19" font-weight="450" fill="#77756D">A 发送 index → B 执行 sparse attention</text>
+</svg>
