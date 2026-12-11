@@ -1,0 +1,232 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PD 分离之后，Agent 推理需要同时调度 KV 状态与通信路径</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:#f4f2eb;color:#343730;font:17px/1.9 Georgia,"Noto Serif SC","Songti SC","Microsoft YaHei",serif}a{color:#62756a;text-decoration-thickness:1px;text-underline-offset:3px}a:hover{color:#a66d51}header,main,footer{max-width:760px;margin:auto;padding:0 28px}header{padding-top:68px;padding-bottom:26px;border-bottom:1px solid #d8d5c9}header .brand{font:600 12px/1.6 Arial,sans-serif;letter-spacing:.15em;color:#a66d51}h1{font-size:clamp(31px,4vw,48px);line-height:1.28;letter-spacing:-.025em;font-weight:700;margin:20px 0 18px}header .meta{font:12px/1.7 Arial,"Microsoft YaHei",sans-serif;color:#787a70;letter-spacing:.05em}main{padding-top:28px;padding-bottom:40px}main>p:first-child{font-size:19px;line-height:1.75;color:#555b51;margin-top:0}p{margin:0 0 19px}h2{font-size:25px;line-height:1.5;letter-spacing:-.01em;margin:56px 0 20px;scroll-margin-top:26px;font-weight:700;color:#353b34}strong{font-weight:700;color:#293b30}blockquote{margin:28px 0 40px;padding:18px 22px;border-left:3px solid #a66d51;background:#eae8df;font-size:16px}blockquote p{margin:0 0 8px}ul,ol{padding-left:1.4em;margin:0 0 19px}li{padding:2px 0}code{font: .83em/1.6 Consolas,monospace;background:#e7e6de;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{padding:19px 20px;border:1px solid #d9d7cd;border-radius:5px;background:#eeece4;overflow:auto;line-height:1.65}pre code{background:none;padding:0;font-size:13px;overflow-wrap:normal}.figure{margin:28px 0 35px}.figure svg{cursor:zoom-in;outline-offset:4px}.figure figcaption{padding:11px 4px 0;font:12.5px/1.65 Arial,"Microsoft YaHei",sans-serif;color:#676c61}.figure figcaption strong{font-size:13px;display:block;color:#4c5148}.figure figcaption p{margin:5px 0 0}.table-wrap{overflow-x:auto;margin:24px 0}table{width:100%;border-collapse:collapse;min-width:580px;font:13px/1.7 Arial,"Microsoft YaHei",sans-serif}th,td{border-bottom:1px solid #d9d7cd;padding:10px;text-align:left;vertical-align:top}th{background:#e7e8df;font-weight:600}footer{border-top:1px solid #d8d5c9;padding:20px 28px 60px;color:#75796e;font:12px/1.6 Arial,sans-serif}.toc{position:fixed;left:max(18px,calc(50vw - 620px));top:150px;width:214px;font:12px/1.55 Arial,"Microsoft YaHei",sans-serif;max-height:70vh;overflow:auto;padding-right:12px}.toc summary{font-weight:600;cursor:pointer;color:#a66d51;letter-spacing:.12em}.toc ul{list-style:none;padding:10px 0 0;margin:0}.toc li{padding:5px 0}.toc a{text-decoration:none;color:#696e63;display:block;border-left:2px solid transparent;padding-left:8px}.toc a[aria-current]{color:#a66d51;border-left-color:#a66d51;font-weight:600}dialog{background:#f9f8f3;border:1px solid #aaa69a;max-width:94vw;width:1050px;padding:18px;border-radius:8px}dialog::backdrop{background:#242821aa}dialog button{display:block;margin:0 0 12px auto;border:1px solid #ccc8ba;background:#f4f2eb;padding:7px 12px;cursor:pointer}dialog svg{max-height:80vh}#progress{position:fixed;inset:0 auto auto 0;height:3px;background:#a66d51;width:0;z-index:10}@media(max-width:1220px){.toc{position:sticky;top:0;width:auto;max-width:704px;margin:auto;background:#f4f2ebf5;z-index:5;padding:9px 16px;max-height:50vh;border-bottom:1px solid #d8d5c9}.toc li{padding:4px 0}html{scroll-padding-top:65px}}@media(max-width:600px){header,main,footer{padding-left:20px;padding-right:20px}header{padding-top:42px}h2{font-size:22px}body{font-size:16px}main>p:first-child{font-size:17px}blockquote{padding:14px 16px}pre{padding:12px}}@media print{.toc,#progress,dialog{display:none}body{background:white}figure,pre{break-inside:avoid}}</style></head><body><div id="progress"></div><header><div class="brand">WHY.J / ENGINEERING NOTES</div><h1>PD 分离之后，Agent 推理需要同时调度 KV 状态与通信路径</h1><div class="meta">2026-12-01 · 15 MIN READ · STATE SCHEDULING</div></header><details class="toc" aria-label="文章目录"><summary>目录 / CONTENTS</summary><ul><li><a href="#section-1">01. Agent 的下一轮请求会消费上一轮 Decode 的结果</a></li><li><a href="#section-2">02. Mooncake Store 让 Decode KV 跨实例可见，但不自动减少 P 到 D 的传输</a></li><li><a href="#section-3">03. NIXL 双向传输允许下一轮 Prefill 直接消费上一轮 Decoder</a></li><li><a href="#section-4">04. SGLang 将 Prefill 计算边界与 Decode 传输边界分开</a></li><li><a href="#section-5">05. 缓存命中率无法直接预测通信量与 TTFT</a></li><li><a href="#section-6">06. 调度器应该比较回读和重算的实际成本</a></li><li><a href="#section-7">07. Store 的入口带宽会成为独立于计算的新瓶颈</a></li><li><a href="#section-8">08. 异步写回必须把所有权延续到传输完成</a></li><li><a href="#section-9">09. 同一个 Agent 会话可能不再需要每轮都执行 PD 分离</a></li><li><a href="#section-10">10. 工程验证应该同时证明计算收益、通信收益与正确性</a></li><li><a href="#section-11">结语：系统需要为可复用状态选择最低成本的下一跳</a></li><li><a href="#section-12">References</a></li></ul></details><main><p>从 Decode KV 回写、双向 P2P 到 Decode-side Prefix Reuse，本文沿一次多轮 Agent 请求解释：系统如何减少重复计算、重复传输，以及何时应该放弃一次远端缓存命中。</p>
+<blockquote>
+<p><strong>TL;DR</strong></p>
+<ul>
+<li>D 侧 KV 回写可以减少下一轮 P 的重复计算，但系统只有在复用收益覆盖保存、回读、驻留和通信竞争成本时才应开启回写。</li>
+<li>P 侧 Prefix Cache 决定需要计算的 token，D 侧 Prefix Cache 决定需要搬运的 token。系统应分别管理两条边界。</li>
+<li>当共享 Store 的入口网卡成为瓶颈时，系统需要联合考虑 P2P、分层恢复、多路径加载以及短后缀在 D 本地执行的可能性。</li>
+</ul>
+</blockquote>
+<h2 id="section-1">01. Agent 的下一轮请求会消费上一轮 Decode 的结果</h2>
+<p>假设一个 Coding Agent 首轮输入 8K token，生成 2K token 的分析与工具调用，随后收到 4K token 的工具结果。第二轮输入增长到 14K token，其中 10K 已经参与过模型执行。传统 PD 分离把前 8K 的状态留在 P，而新增 2K 的状态主要留在 D。如果第二轮仍然交给 P 执行，P 即使拥有本地 Prompt Cache，也可能重新计算这 2K token。</p>
+<p><strong>Agent 的 Decode KV 具有跨请求的计算价值，因为上一轮输出会成为下一轮输入的公共前缀。</strong></p>
+<p><a href="https://vllm.ai/blog/2026-05-06-mooncake-store" rel="noopener noreferrer" target="_blank">vLLM 与 Mooncake 的联合博客</a>分析了 610 条 Codex / SWE-bench Pro traces，发现会话通常经历数十轮，后期输入长度远大于每轮新增内容。该负载让 KV 的保留时间和跨实例可达性成为吞吐的关键约束。工具执行期间的间隔也为异步写回留下窗口，但窗口不保证写入能够完成。</p>
+<p>本文统一使用 1K = 1024 token，并在前几节假设普通 Full Attention、前缀 token 完全一致、所有示意区间都已完成 KV 计算且满足 block 对齐。真实请求的最后一个采样 token 可能尚未经过 forward，不能把输出 token 数直接当成可保存 KV 数。Agent 还可能裁剪 reasoning、重写历史或改变 chat template，因此下一轮实际命中必须重新验证 token 序列。</p>
+<figure class="figure" id="figure-1">
+<svg aria-label="放大图片 · Multi-turn agent sequence: the output of one turn becomes the prompt of the next" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><text fill="#62756A" font-size="18" font-weight="600" text-anchor="start" x="68" y="88">TURN 1</text><rect fill="#D7E1D6" height="48" rx="3" stroke="none" stroke-width="1.6" width="517" x="68" y="111"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="326.5" y="141">Prompt · 8K</text><rect fill="#E6D2C5" height="48" rx="3" stroke="none" stroke-width="1.6" width="127" x="588" y="111"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="651.5" y="141">Output · 2K</text><text fill="#62756A" font-size="18" font-weight="600" text-anchor="start" x="68" y="202">TURN 2</text><rect fill="#D7E1D6" height="48" rx="3" stroke="none" stroke-width="1.6" width="461" x="68" y="225"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="298.5" y="255">History · 8K</text><rect fill="#E6D2C5" height="48" rx="3" stroke="none" stroke-width="1.6" width="113" x="532" y="225"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="588.5" y="255">Old output</text><rect fill="#DFE4E8" height="48" rx="3" stroke="none" stroke-width="1.6" width="229" x="648" y="225"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="762.5" y="255">Tool · 4K</text><path d="M590 160L590 224 M584.0 212.0L590 224L596.0 212.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><text fill="#41413B" font-size="18" font-weight="600" text-anchor="start" x="68" y="340">P-side only</text><rect fill="#D7E1D6" height="48" rx="3" stroke="none" stroke-width="1.6" width="461" x="68" y="358"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="298.5" y="388">Reuse 8K</text><rect fill="#E6D2C5" height="48" rx="3" stroke="none" stroke-width="1.6" width="345" x="532" y="358"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="704.5" y="388">Recompute 6K</text><text fill="#A66D51" font-size="18" text-anchor="start" x="68" y="443">The decoded suffix is already computed, but lives on D.</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 1 · Decode output becomes the next prompt</strong><p>同一个 Agent 请求在第二轮把上一轮输出并入输入。图中 8K、2K、4K 均为示意值。</p></figcaption>
+</figure>
+<h2 id="section-2">02. Mooncake Store 让 Decode KV 跨实例可见，但不自动减少 P 到 D 的传输</h2>
+<p>第二轮 Agent 请求可能由于 P 实例负载变化被调度到另一台机器。此时，D 上保留的 2K 新增 KV 和 P 上保留的 8K Prompt KV 都需要在新的执行位置可达。单机 APC 无法提供这种集群范围的保证。</p>
+<p><strong>Mooncake Store 将缓存生产者与未来消费者解耦，使任意兼容 P 实例能够读取已经提交的公共前缀。</strong></p>
+<p><a href="https://vllm.ai/blog/2026-05-06-mooncake-store" rel="noopener noreferrer" target="_blank">vLLM 的 Mooncake 集成</a>通过 MultiConnector 组合两条数据路径：<code>MooncakeConnector</code> 负责当次请求的 P/D 直传，<code>MooncakeStoreConnector</code> 负责分布式缓存池的读写。Scheduler 根据 token block hash 查找缓存，Worker 通过已注册的设备缓冲区发起传输，Mooncake Master 管理对象元数据与位置。Router 和 Master 不需要中转 KV tensor。</p>
+<p>在 2026 年 5 月博客描述的拓扑中，D 可以写入共享池，但 D 不直接从池读取前缀；P 先加载缓存，再将当次请求需要的 KV 转交 D。这个历史实现边界很重要：即使 P 命中全部旧历史，D 仍可能收到完整 14K KV。后续版本与其他 Connector 可以具有不同能力。</p>
+<p><a href="https://docs.vllm.ai/en/v0.33.0/features/mooncake_store_connector_usage/" rel="noopener noreferrer" target="_blank">vLLM v0.33.0 的 Store 使用指南</a>记录了 <code>save_decode_cache</code> 开关。该开关默认关闭；开启后，consumer 会在 decode 阶段补齐 Store 中缺失的、block 对齐的 prompt 前缀，再追加已完成的 decode block。因此，系统不能假定每一个 output block 都已经具备可恢复的父前缀。Store 的命名空间、TP、PP 和布局兼容性仍受版本约束。</p>
+<pre><code class="language-json">{
+  "kv_connector": "MooncakeStoreConnector",
+  "kv_role": "kv_consumer",
+  "kv_connector_extra_config": {
+    "save_decode_cache": true
+  }
+}
+</code></pre>
+<p>这段 JSON 只表示 D 侧 MultiConnector 中的 Store 子项；完整部署仍需要 PD Connector、Store 配置和 Router。对异构 TP，v0.33.0 文档描述了特定 Full Attention 拓扑下的 <code>store_tp_size</code> 共享约束；本文不把它推广到任意 Hybrid Attention 或 Ascend 布局。</p>
+<figure class="figure" id="figure-2">
+<svg aria-label="放大图片 · PD data plane plus independent Store data plane" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><rect fill="#EDEDE4" height="64" rx="6" stroke="#99998F" stroke-width="1.6" width="230" x="365" y="66"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="480.0" y="93.0">Router</text><text fill="#41413B" font-size="16" text-anchor="middle" x="480.0" y="119.0">Metadata only</text><rect fill="#DBD9CF" height="94" rx="6" stroke="#99998F" stroke-width="1.6" width="264" x="88" y="190"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="220.0" y="232.0">Prefill</text><text fill="#41413B" font-size="16" text-anchor="middle" x="220.0" y="258.0">MooncakeConnector</text><rect fill="#DBD9CF" height="94" rx="6" stroke="#99998F" stroke-width="1.6" width="264" x="608" y="190"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="740.0" y="232.0">Decode</text><text fill="#41413B" font-size="16" text-anchor="middle" x="740.0" y="258.0">MooncakeConnector</text><path d="M412 130 L412 155 L220 155" fill="none" stroke="#99998F" stroke-dasharray="7 5" stroke-width="2.3"></path><path d="M220 155L220 190 M214.0 178.0L220 190L226.0 178.0" fill="none" stroke="#99998F" stroke-dasharray="7 5" stroke-width="2.3"></path><path d="M548 130 L548 155 L740 155" fill="none" stroke="#99998F" stroke-dasharray="7 5" stroke-width="2.3"></path><path d="M740 155L740 190 M734.0 178.0L740 190L746.0 178.0" fill="none" stroke="#99998F" stroke-dasharray="7 5" stroke-width="2.3"></path><path d="M352 237L608 237 M596.0 243.0L608 237L596.0 231.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><text fill="#41413B" font-size="18" text-anchor="middle" x="480" y="219">P → D · KV</text><rect fill="#EDEDE4" height="86" rx="6" stroke="#99998F" stroke-width="1.6" width="784" x="88" y="380"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="480.0" y="418.0">Distributed Store</text><text fill="#41413B" font-size="16" text-anchor="middle" x="480.0" y="444.0">Hash index + DRAM / SSD</text><path d="M176 284L176 380 M170.0 368.0L176 380L182.0 368.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><text fill="#62756A" font-size="16" text-anchor="end" x="160" y="337">PUT</text><path d="M273 380L273 284 M279.0 296.0L273 284L267.0 296.0" fill="none" stroke="#657A8B" stroke-width="2.3"></path><text fill="#657A8B" font-size="16" text-anchor="start" x="286" y="337">GET</text><path d="M740 284L740 380 M734.0 368.0L740 380L746.0 368.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><text fill="#A66D51" font-size="17" text-anchor="start" x="756" y="337">Decode PUT</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 2 · PD and Store have independent data paths</strong><p>vLLM 的 MultiConnector 将 P/D 直传与 Store 读写组合起来。图示依据 2026 年 5 月 Mooncake 博客，箭头表示 KV 数据流，虚线表示控制关系。</p></figcaption>
+</figure>
+<h2 id="section-3">03. NIXL 双向传输允许下一轮 Prefill 直接消费上一轮 Decoder</h2>
+<p>如果 Agent 在工具执行后很快发起第二轮，上一轮 D 可能仍然拥有 10K 历史 KV。此时把数据先保存到远端 Store、再从 Store 读回 P，可能产生一次不必要的中间搬运。</p>
+<p><strong>当上一轮 D 的缓存仍然存活且传输成本低于重算成本时，P 可以直接从 D 读回缺失前缀。</strong></p>
+<p>AWS 在 <a href="https://vllm.ai/blog/2026-10-12-bidirectional-kvxfer-multiturn-agentic-workload" rel="noopener noreferrer" target="_blank">vLLM 双向 KV Transfer 博客</a>中描述了 NIXL Connector 的反向读取能力。D 在生成结束后以 TTL 保留可复用块，并把元数据随响应返回；Router 按 <code>conversation_id</code> 保存元数据。下一轮 P 首先进行本地 cache lookup，再依据 <code>kv_recompute_threshold</code> 判断远端缺失前缀是否值得拉取。P 与 D 两个方向的数据搬运都可以使用 NIXL READ。</p>
+<p>D→P 描述的是 payload 的方向；在 READ 模式下，发起操作的是 P，D 是源端。Router 只转发地址、块标识和会话元数据。源块在读取结束前必须保持有效，目标块只有在完成通知之后才能参与模型执行。</p>
+<p>P2P 省掉了 Store 的中转，但它把缓存保留压力放在 D 的 HBM 上。当工具调用等待很久、下一轮不再发生，或 D 必须释放空间服务新请求时，TTL 保留会影响可用并发。Store 的容量和共享范围仍然有价值。系统可以把 D 本地、P2P 与 Store 组织成分层候选，而不应把 P2P 当作所有负载的默认赢家。</p>
+<figure class="figure" id="figure-3">
+<svg aria-label="放大图片 · NIXL bidirectional peer-to-peer reuse over two turns" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><text fill="#62756A" font-size="18" font-weight="600" text-anchor="start" x="75" y="86">TURN 1</text><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="240" x="95" y="112"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="215.0" y="145.5">P₁</text><text fill="#41413B" font-size="16" text-anchor="middle" x="215.0" y="171.5">Prompt KV</text><rect fill="#DBD9CF" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="240" x="625" y="112"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="745.0" y="145.5">D₁</text><text fill="#41413B" font-size="16" text-anchor="middle" x="745.0" y="171.5">Prompt + output</text><path d="M335 150L625 150 M613.0 156.0L625 150L613.0 144.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><text fill="#41413B" font-size="17" text-anchor="middle" x="480" y="134">NIXL READ</text><text fill="#62756A" font-size="18" font-weight="600" text-anchor="start" x="75" y="270">TURN 2</text><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="240" x="95" y="304"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="215.0" y="337.5">P₂</text><text fill="#41413B" font-size="16" text-anchor="middle" x="215.0" y="363.5">Load + suffix</text><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="240" x="625" y="304"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="745.0" y="337.5">D₂</text><text fill="#41413B" font-size="16" text-anchor="middle" x="745.0" y="363.5">Generate</text><path d="M745 189 L745 235 L215 235" fill="none" stroke="#A66D51" stroke-width="2.3"></path><path d="M215 235L215 304 M209.0 292.0L215 304L221.0 292.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><text fill="#A66D51" font-size="18" text-anchor="middle" x="480" y="220">D₁ → P₂ · retained blocks</text><path d="M335 342L625 342 M613.0 348.0L625 342L613.0 336.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><text fill="#41413B" font-size="17" text-anchor="middle" x="480" y="326">P₂ → D₂</text><text fill="#41413B" font-size="18" text-anchor="middle" x="480" y="449">Router carries conversation ID and block metadata, not tensors.</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 3 · Reverse transfer reuses the previous decoder</strong><p>NIXL 在下一轮将 D₁ 保留的 KV 读回 P₂。图示依据 AWS 的双向传输文章。</p></figcaption>
+</figure>
+<h2 id="section-4">04. SGLang 将 Prefill 计算边界与 Decode 传输边界分开</h2>
+<p>第二轮请求已经通过 Store 或 D→P 恢复了 10K 历史。假设 Router 恰好又选择上一轮 D，D 的 HBM 还保留 8K，Host Cache 还保留 2K。如果 P 再把 14K 全量发给 D，网络会承担本可以省略的历史流量。</p>
+<p><strong>P 的 Prefix Hit 决定需要重新计算多少 token，D 的 Prefix Hit 决定需要从远端接收多少 KV。</strong></p>
+<p><a href="https://www.alibabacloud.com/blog/hicache-across-multi%E2%80%91parallelism-and-distributed-serving_603726" rel="noopener noreferrer" target="_blank">SGLang 与阿里云的 HiCache 分布式服务文章</a>第 5 节说明了 Decode-side Prefix Reuse：D 匹配 Radix Tree，锁住设备前缀并为恢复和接收分配目标空间，随后向 P 通告 <code>decode_prefix_len</code>。P 根据该边界发送缺失后缀；D 同时恢复 Host Cache，直到本地恢复与远端接收均完成，才允许进入 Decode。</p>
+<p>这里的两个前缀长度独立：如果 P 命中 10K，而 D 只命中 6K，则 P 计算 4K 但传输 8K。如果 P 只命中 8K，而 D 命中 10K，则 P 仍要为自己的计算路径恢复或计算缺失状态，但只需向 D 传输 4K。P 不能因为 D 已经拥有状态就跳过自己需要的历史 attention。</p>
+<p>SGLang 的 <a href="https://github.com/sgl-project/sglang/pull/43548" rel="noopener noreferrer" target="_blank">PR #43548</a>记录了 L3 prefetch 尚未被接受时提前承诺前缀导致的失败问题。该修复说明 <code>decode_prefix_len</code> 代表一项恢复承诺，而不只是缓存查询结果。D 一旦承诺某段前缀，便需要完成对应恢复；系统必须显式处理承诺失效，而不能让 D 在缺少 KV 的情况下继续生成。</p>
+<figure class="figure" id="figure-4">
+<svg aria-label="放大图片 · Separate prefill compute boundary and decode transfer boundary" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><text fill="#41413B" font-size="20" font-weight="600" text-anchor="start" x="80" y="86">14K prompt</text><rect fill="#D7E1D6" height="48" rx="3" stroke="none" stroke-width="1.6" width="453" x="80" y="111"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="306.5" y="141">A · 8K</text><rect fill="#E6D2C5" height="48" rx="3" stroke="none" stroke-width="1.6" width="111" x="536" y="111"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="591.5" y="141">B · 2K</text><rect fill="#DFE4E8" height="48" rx="3" stroke="none" stroke-width="1.6" width="225" x="650" y="111"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="762.5" y="141">C · 4K</text><text fill="#41413B" font-size="19" font-weight="600" text-anchor="start" x="80" y="207">Prefill compute</text><rect fill="#D7E1D6" height="48" rx="3" stroke="none" stroke-width="1.6" width="567" x="80" y="227"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="363.5" y="257">Cached · 10K</text><rect fill="#E6D2C5" height="48" rx="3" stroke="none" stroke-width="1.6" width="225" x="650" y="227"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="762.5" y="257">Compute · 4K</text><text fill="#41413B" font-size="19" font-weight="600" text-anchor="start" x="80" y="320">Decode receive</text><rect fill="#D7E1D6" height="48" rx="3" stroke="none" stroke-width="1.6" width="453" x="80" y="340"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="306.5" y="370">GPU · 8K</text><rect fill="#DFE4E8" height="48" rx="3" stroke="none" stroke-width="1.6" width="111" x="536" y="340"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="591.5" y="370">Host</text><rect fill="#E6D2C5" height="48" rx="3" stroke="none" stroke-width="1.6" width="225" x="650" y="340"></rect><text fill="#41413B" font-size="17" text-anchor="middle" x="762.5" y="370">Receive · 4K</text><text fill="#A66D51" font-size="18" text-anchor="start" x="80" y="439">Both restore and receive must complete before Decode.</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 4 · Compute and transfer have different boundaries</strong><p>P 命中 10K 并不自动代表 D 命中 10K；图中 D 从本地 HBM 与 DRAM 恢复前缀，并接收剩余 4K。</p></figcaption>
+</figure>
+<h2 id="section-5">05. 缓存命中率无法直接预测通信量与 TTFT</h2>
+<p>上一节的三条路径都可能提高缓存命中率，但相同命中率可以对应完全不同的搬运字节数。要比较它们，系统必须先把 token 换算为真实传输量。</p>
+<p><strong>通信成本取决于 KV 的物理字节数、有效带宽、传输描述符数量，以及资源竞争造成的等待。</strong></p>
+<p>对于同质 GQA/MHA 模型，不考虑 padding、量化 scale、replication 和额外状态时，整个模型每个 token 的逻辑 KV 大小为 <code>s = 2 × L × Hkv × dh × b</code>。其中 L 是层数，Hkv 是 KV head 数，dh 是 head dimension，b 是每个元素的字节数。若 L=80、Hkv=8、dh=128、b=2（BF16），则 s=327,680 B，即 320 KiB/token。本文使用这一假设模型演示通信，不将它冒充 Kimi、GLM 或 Ascend 950 的实测值。</p>
+<p>设 N 为输入 token 数，p 为 P 本地连续可用前缀，r 为 P 最终恢复后的连续可用前缀，d 为 D 已承诺且最终能恢复的连续前缀，w 为新写回的 KV token 数。对于上述 Full-KV 简化模型：</p>
+<pre><code class="language-text">P recompute tokens  = N - r
+P external read     = s × (r - p)   # 连续缺失前缀
+P → D payload       = s × (N - d)
+D → Store payload   = s × w        # 不含复制、补齐与重试
+Tio ≈ Tqueue + Tsetup + V / Beff + Tlayout + Tfence
+</code></pre>
+<p>实际链路应按每个 rank 的分片、复制和网络路径统计；逻辑总量不一定等于物理线速流量。在异构 TP/PP/CP 下，系统还要处理 rank mapping、KV head duplication 和 layout conversion。<code>Tlayout</code> 包含必要的 pack/unpack 或重排，<code>Tsetup</code> 包含对象查找、descriptor 准备及提交等固定成本。链路的 <code>Beff</code> 应使用实际并发下的 payload goodput，而不是网卡宣传值。</p>
+<p>第二轮例子取 N=14K、p=8K、r=10K。假设只有 D 产生的 2K 需要写回，且 P 的 8K 已在池内。下表只统计跨节点 KV payload，假设 Store 远端、无副本、无重试；D 本地恢复不计入跨节点字节。四种路径是本文的控制变量模型，并非三个框架之间的实测对比。</p>
+<div aria-label="横向滚动表格" class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>路径</th>
+<th style="text-align:right">下一轮 P 计算</th>
+<th style="text-align:right">Store PUT</th>
+<th style="text-align:right">P 远端 GET / READ</th>
+<th style="text-align:right">P→D</th>
+<th style="text-align:right">跨节点合计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仅 P 本地 APC</td>
+<td style="text-align:right">6K</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">14K</td>
+<td style="text-align:right">4.375 GiB</td>
+</tr>
+<tr>
+<td>D 回写 Store</td>
+<td style="text-align:right">4K</td>
+<td style="text-align:right">2K</td>
+<td style="text-align:right">2K</td>
+<td style="text-align:right">14K</td>
+<td style="text-align:right">5.625 GiB</td>
+</tr>
+<tr>
+<td>NIXL 直接 D→P</td>
+<td style="text-align:right">4K</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">2K</td>
+<td style="text-align:right">14K</td>
+<td style="text-align:right">5.000 GiB</td>
+</tr>
+<tr>
+<td>Store + D 侧命中 10K</td>
+<td style="text-align:right">4K</td>
+<td style="text-align:right">2K</td>
+<td style="text-align:right">2K</td>
+<td style="text-align:right">4K</td>
+<td style="text-align:right">2.500 GiB</td>
+</tr>
+</tbody>
+</table></div>
+<p>表中的跨节点总量包含前一轮 D 的增量写回和下一轮读取，但不包含首轮 P 的写入、首轮 P→D 传输等共同成本。若 P 完全冷启动，则远端恢复可能需要整段历史；若 Store 的一部分与 P 同节点，则 GET 的跨节点量也会变化。最后一行通过组合机制展示目标架构，不能据此宣称 vLLM 与 SGLang 能直接互操作。</p>
+<p>在这一简化场景中，单独开启 Store 会增加跨节点字节数，同时减少 2K token 的 Prefill 计算。联合 D 侧前缀复用后，系统才同时获得计算与网络流量收益。这解释了为什么 Cache Hit Rate 单独无法描述优化效果。</p>
+<figure class="figure" id="figure-5">
+<svg aria-label="放大图片 · Communication throughput break-even: illustrative payload times" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><text fill="#41413B" font-size="20" font-weight="600" text-anchor="start" x="75" y="85">10K tokens · 3.125 GiB · full KV example</text><text fill="#41413B" font-size="19" text-anchor="start" x="75" y="149">20 GB/s</text><rect fill="#E6D2C5" height="46" rx="6" stroke="none" stroke-width="1.6" width="630" x="215" y="120"></rect><text fill="#41413B" font-size="18" text-anchor="end" x="831" y="149">168 ms</text><text fill="#41413B" font-size="19" text-anchor="start" x="75" y="230">40 GB/s</text><rect fill="#D7E1D6" height="46" rx="6" stroke="none" stroke-width="1.6" width="315" x="215" y="201"></rect><text fill="#41413B" font-size="18" text-anchor="start" x="546" y="230">84 ms</text><text fill="#41413B" font-size="19" text-anchor="start" x="75" y="311">80 GB/s</text><rect fill="#DFE4E8" height="46" rx="6" stroke="none" stroke-width="1.6" width="157.5" x="215" y="282"></rect><text fill="#41413B" font-size="18" text-anchor="start" x="389" y="311">42 ms</text><text fill="#62756A" font-size="19" font-weight="600" text-anchor="start" x="75" y="405">Wire time = bytes / effective bandwidth</text><text fill="#41413B" font-size="17" text-anchor="start" x="75" y="444">Queueing, descriptors and layout conversion are excluded.</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 5 · The network changes the reuse threshold</strong><p>本文按 10,240 token、320 KiB/token 和十进制 GB/s 计算理想传输时间；这些数值不是实测。</p></figcaption>
+</figure>
+<h2 id="section-6">06. 调度器应该比较回读和重算的实际成本</h2>
+<p>假设 P 本地已经命中 8K，但 Store 或旧 D 还能提供 2K。以本例的 KV 大小计算，2K 需要搬运 640 MiB；当有效带宽为 40 GB/s 时，单次传输的理想下限约为 16.8 ms。若链路进入拥塞，实际等待时间可能远高于该下限。</p>
+<p><strong>调度器只有在远端恢复的边际时间和资源成本低于重新计算的边际成本时，才应该选择远端命中。</strong></p>
+<p>对固定后缀 C 和历史 A，本文将 P 的计算节省定义为 <code>ΔTcompute = Tprefill(A, B+C) − Tprefill(A+B, C)</code>；B 是远端可以恢复的前缀增量。模型实际的 chunked prefill、attention 长度、批次及并发都会改变这两个时间，不能用固定 token/s 直接推出所有场景的阈值。</p>
+<p>一个可部署的近似决策可以写成 <code>ΔTcompute &gt; Tload_critical + ΔThandoff + ΔTqueue</code>。<code>Tload_critical</code> 表示未被其他执行重叠的恢复时间，<code>ΔThandoff</code> 表示不同候选路径导致的 P→D 交接变化，<code>ΔTqueue</code> 表示额外排队影响。调度器还需要把 HBM 驻留、Store 占用和后台 IO 对其他请求的 TPOT 影响纳入系统代价。</p>
+<p>本轮是否回写与下一轮是否读取是不同决策。对于写回，系统可以用 <code>E[reuse_count × net_saved_cost] &gt; Cput + Chold + Cpollution</code> 作为近似准入规则。其中 <code>net_saved_cost</code> 已扣除下一轮读回成本，<code>Cput</code> 包含后台传输与其竞争成本，<code>Chold</code> 包含驻留占用，<code>Cpollution</code> 表示驱逐其他高价值缓存的损失；所有项必须使用同一成本单位，例如归一化资源成本。这一式子是本文提出的决策模型，不是 vLLM 的现有调度公式。</p>
+<h2 id="section-7">07. Store 的入口带宽会成为独立于计算的新瓶颈</h2>
+<p>当大量 Agent 会话都命中长前缀时，P 的计算负载下降，但所有缓存恢复流量可能汇聚到少数 Prefill 节点。增加 Store 总容量无法自动增加这些节点的入口带宽。</p>
+<p><strong>KV 池化必须同时调度数据位置和通信路径，否则系统会把计算瓶颈转移到存储网卡。</strong></p>
+<p><a href="https://arxiv.org/abs/2602.21548" rel="noopener noreferrer" target="_blank">DualPath: Breaking the Storage Bandwidth Bottleneck in Agentic LLM Inference</a>指出了 PD 架构中 P 侧存储网卡繁忙、D 侧存储网卡闲置的不对称性。论文让一部分缓存先从外部存储加载到 D，再通过计算网络的 RDMA 路径发往 P，并利用全局调度器平衡两条路径。论文摘要报告其内部系统在线吞吐平均提升 1.96×，且满足 SLO；这不是 Mooncake Store 或 SGLang 在本文配置下的实测结果。</p>
+<figure class="figure" id="figure-6">
+<svg aria-label="放大图片 · DualPath separates storage ingress and compute network traffic" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><rect fill="#EDEDE4" height="80" rx="6" stroke="#99998F" stroke-width="1.6" width="350" x="305" y="65"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="480.0" y="100.0">Shared KV Store</text><text fill="#41413B" font-size="16" text-anchor="middle" x="480.0" y="126.0">Storage network</text><rect fill="#DBD9CF" height="104" rx="6" stroke="#99998F" stroke-width="1.6" width="286" x="87" y="303"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="230.0" y="350.0">Prefill pool</text><text fill="#41413B" font-size="16" text-anchor="middle" x="230.0" y="376.0">Storage NIC saturated</text><rect fill="#EDEDE4" height="104" rx="6" stroke="#99998F" stroke-width="1.6" width="286" x="587" y="303"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="730.0" y="350.0">Decode pool</text><text fill="#41413B" font-size="16" text-anchor="middle" x="730.0" y="376.0">Spare storage ingress</text><path d="M376 145 L376 210 L230 210" fill="none" stroke="#62756A" stroke-width="2.3"></path><path d="M230 210L230 303 M224.0 291.0L230 303L236.0 291.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><text fill="#62756A" font-size="17" text-anchor="middle" x="195" y="194">Direct load</text><path d="M584 145 L584 210 L730 210" fill="none" stroke="#A66D51" stroke-width="2.3"></path><path d="M730 210L730 303 M724.0 291.0L730 303L736.0 291.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><text fill="#A66D51" font-size="17" text-anchor="middle" x="755" y="194">Alternate load</text><path d="M587 355L373 355 M385.0 349.0L373 355L385.0 361.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><text fill="#A66D51" font-size="17" text-anchor="middle" x="480" y="339">D → P RDMA</text><text fill="#41413B" font-size="18" text-anchor="middle" x="480" y="458">The compute fabric carries the second leg.</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 6 · DualPath adds another storage ingress</strong><p>DualPath 将部分外部缓存从 D 侧网卡读入，再经计算网络发往 P；该图表达论文机制，不代表 Mooncake Store 已默认实现。</p></figcaption>
+</figure>
+<p>对于必须恢复的 V 字节，设直接路径分配 x 字节，备用路径分配 V−x。理想流水模型可将完成时间下界写成 <code>max(x/B_SP, (V−x)/B_SD, (V−x)/B_DP)</code>。如果备用路径无法流水化，则其两个串行传输时延还需要相加。这里 B_SP、B_SD、B_DP 分别表示 Store→P、Store→D、D→P 的有效带宽，且它们可能共享 NIC、PCIe root complex 或交换机端口，因此不能简单相加。</p>
+<p>在具体的 GPU 集群中，Mooncake 的 GPUDirect RDMA 可以让 RNIC 直接搬运注册的设备内存，并借助多 NIC 和拓扑感知选择路径。它减少 CPU staging 与 GPU SM 参与，但并不消除 HBM、PCIe、RNIC、网络交换和 CPU descriptor 的开销。Ascend 部署则需要根据实际 HIXL/通信栈、设备内存注册能力及拓扑验证相应的数据路径；本文不假设 GPU 的 GPUDirect 实现可以原样迁移到 NPU。</p>
+<p>对于单个 400 Gbit/s 端口，十进制理论单向线速为 50 GB/s；若有效 payload goodput 为 40 GB/s，则本文的 14K KV 理想交接时间约为 117.4 ms。多端口并行时，应先核对设备到 NIC 的亲和性、交换网络的超售、每条路径的并行度和可用带宽。若每秒有 λ 个请求经过一条链路，单请求平均在该链路搬运 V 字节，则该方向的平均负载为 λV；系统只有在 λV 小于有效服务带宽时才有稳定的队列条件，还需要预留突发与尾延迟余量。</p>
+<p>系统还应区分三类通信：当前请求 P→D Handoff、下一轮 Store GET / D→P READ，以及后台 D→Store PUT。它们的逻辑优先级不同，但物理上可能共用 NIC、DMA 与 HBM。特别是 EP All-to-All、TP collective 与 PD 通信共享计算网时，系统应该通过独立队列、并发上限、带宽预算和必要的网络隔离保护 Decode TPOT，而不能因为 PUT 是异步的就认为它没有开销。</p>
+<h2 id="section-8">08. 异步写回必须把所有权延续到传输完成</h2>
+<p>D 在 Decode 循环中每次增加少量 token。如果每个 token 都发起一次 Store PUT，系统会产生大量小传输和提交开销；如果等请求结束再集中写入，系统又可能遇到下一轮到达早于写回完成的问题。</p>
+<p><strong>D 应该以已提交的完整 block 为主要保存单位，并让后台写任务持有独立的源端资源引用。</strong></p>
+<p>本文建议采用如下生命周期：Worker 完成 forward，Cache Manager 识别新封存 block，后台任务 pin 住源块并批量提交 PUT。Store 只在确认数据可读后发布对象，调度器随后推进已保存水位并释放任务引用。对于 partial block，可按实际 Connector 的支持选择丢弃或保存有效区间，不能把未写入的空间声明为命中。对于 speculative decoding，系统必须排除被拒绝的 draft token。</p>
+<figure class="figure" id="figure-7">
+<svg aria-label="放大图片 · A safe asynchronous writeback lifecycle" role="button" style="display:block;width:100%;height:auto;font-family:Arial,'Microsoft YaHei',sans-serif" tabindex="0" viewbox="0 0 960 540" xmlns="http://www.w3.org/2000/svg"><rect fill="#EEEDE4" height="540" rx="8" width="960"></rect><rect fill="#F9F8F3" height="468" rx="8" width="888" x="36" y="36"></rect><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="72" y="109"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="184.0" y="142.5">Forward</text><text fill="#41413B" font-size="16" text-anchor="middle" x="184.0" y="168.5">Committed KV</text><rect fill="#DBD9CF" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="368" y="109"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="480.0" y="142.5">Seal block</text><text fill="#41413B" font-size="16" text-anchor="middle" x="480.0" y="168.5">Pin reference</text><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="664" y="109"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="776.0" y="142.5">Async PUT</text><text fill="#41413B" font-size="16" text-anchor="middle" x="776.0" y="168.5">Transfer queue</text><path d="M296 147L368 147 M356.0 153.0L368 147L356.0 141.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><path d="M592 147L664 147 M652.0 153.0L664 147L652.0 141.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="664" y="312"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="776.0" y="345.5">Completion</text><text fill="#41413B" font-size="16" text-anchor="middle" x="776.0" y="371.5">Data is readable</text><rect fill="#DBD9CF" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="368" y="312"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="480.0" y="345.5">Publish key</text><text fill="#41413B" font-size="16" text-anchor="middle" x="480.0" y="371.5">Advance watermark</text><rect fill="#EDEDE4" height="77" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="72" y="312"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="184.0" y="345.5">Unpin</text><text fill="#41413B" font-size="16" text-anchor="middle" x="184.0" y="371.5">Release when safe</text><path d="M776 186L776 312 M770.0 300.0L776 312L782.0 300.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><path d="M664 350L592 350 M604.0 344.0L592 350L604.0 356.0" fill="none" stroke="#A66D51" stroke-width="2.3"></path><path d="M368 350L296 350 M308.0 344.0L296 350L308.0 356.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><path d="M184 186 L184 245" fill="none" stroke="#62756A" stroke-width="2.3"></path><path d="M184 245L368 245 M356.0 251.0L368 245L356.0 239.0" fill="none" stroke="#62756A" stroke-width="2.3"></path><rect fill="#EDEDE4" height="52" rx="6" stroke="#99998F" stroke-width="1.6" width="224" x="368" y="219"></rect><text fill="#41413B" font-size="21" font-weight="600" text-anchor="middle" x="480.0" y="251.0">Next Decode step</text><text fill="#A66D51" font-size="18" text-anchor="middle" x="480" y="451">Timeout alone is not a DMA completion fence.</text><text fill="#99998F" font-family="Georgia,serif" font-size="20" font-style="italic" opacity=".65" text-anchor="end" x="896" y="486">yj</text></svg>
+<figcaption><strong>Figure 7 · Write-back retains ownership until completion</strong><p>本文建议独立维护异步写回引用，并在传输完成后发布缓存键。</p></figcaption>
+</figure>
+<pre><code class="language-python"># 本文建议的接口语义，并非 vLLM/DeepInfer 源码。
+def on_forward_committed(req):
+    blocks = cache.new_sealed_blocks(req)
+    for batch in admission.select(blocks, req):
+        lease = cache.pin(batch)
+        io.submit_put(batch, lease, req.generation)
+
+def on_put_terminal(job):
+    assert job.dma_quiesced  # 成功、取消或失败均需确认不再访问源内存
+    if job.success:
+        index.publish_readable(job.keys)
+        saved.advance_contiguous(job.req, job.generation, job.keys)
+    cache.unpin(job.lease)
+</code></pre>
+<p>任务失败不应该推进可复用前缀。若超时无法证明远端设备已经停止访问源地址，系统应隔离该资源直到传输终止或完成，而不能直接 unpin 后重新分配。对于并行写回，系统还需要区分已完成对象集合与连续可恢复水位，避免后面的 block 先完成却使缺失的父前缀被误报为命中。</p>
+<p>Hybrid Attention 进一步增加恢复约束。GDN/KDA 的 recurrent state 可能原地更新，因此系统需要在固定 token 位置形成不可变 checkpoint；单纯 pin 指针不能冻结状态。CSA/HCA、SWA、Indexer 和 draft cache 则可能要求各自的对齐及状态组合。系统应以模型可恢复的逻辑位置为单位发布完整状态，普通 Full-KV 的字节模型不能直接替代 Hybrid State 的容量与传输清单。</p>
+<h2 id="section-9">09. 同一个 Agent 会话可能不再需要每轮都执行 PD 分离</h2>
+<p>如果下一轮只有很短的新输入，而且 D 已经持有全部可复用历史，P 侧的计算优势可能不足以覆盖 D→P、P→D 及排队开销。此时强制每轮经过独立 Prefill 实例反而不经济。</p>
+<p><strong>当新后缀足够短且 D 的 Decode SLO 仍可满足时，系统可以考虑在原 D 上直接执行短 Prefill。</strong></p>
+<p>SGLang 的 <a href="https://github.com/sgl-project/sglang/issues/45416" rel="noopener noreferrer" target="_blank">PPD RFC #45416</a>提出了将短 Prefill 留在拥有历史 prefix 的 Decode Worker 上的思路。本文将它视作待验证的设计方向，而不是已经普遍上线的能力。它的竞争方案是常规 PD + Store / P2P 复用，核心风险是 D 内部的 Prefill 与 Decode 争抢计算资源。</p>
+<p>Router 可以先评估会话亲和性、可恢复前缀、后缀长度、D 当前 batch 与 TPOT 预算，再决定本地短 Prefill、远端 P2P、共享池恢复或重新计算。对于长后缀、D 饱和、缓存失效以及布局不兼容的请求，传统 PD 路径仍然有价值。</p>
+<h2 id="section-10">10. 工程验证应该同时证明计算收益、通信收益与正确性</h2>
+<p>如果只打开 <code>save_decode_cache</code>，再观察 Prefix Cache Hit Rate，实验无法区分 Store 去重、D 侧生成缓存复用、路由亲和性以及通信拥塞的影响。</p>
+<p><strong>DeepInfer 应先建立可复现的跨轮请求基线，再逐项开启回写、反向恢复和 D 侧差量接收。</strong></p>
+<p>本文建议用同一模型、相同 KV dtype、同一 P/D 拓扑、固定并发与 token trace 做如下消融。实验覆盖 8K/2K/4K 的贯穿例子及真实 Agent traces，扫描 tool 间隔、前缀长度、输出长度、会话迁移率、Store 容量、NIC 带宽和后台 PUT 并发。所有结果分别报告 warm/cold cache，并记录硬件、模型版本、框架 commit 与完整启动配置。</p>
+<div aria-label="横向滚动表格" class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>组别</th>
+<th>配置</th>
+<th>需要回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>PD + P 侧 APC</td>
+<td>基线重复计算与传输是多少？</td>
+</tr>
+<tr>
+<td>B</td>
+<td>A + Store，仅 P 保存</td>
+<td>共享 Prompt Cache 带来多少收益？</td>
+</tr>
+<tr>
+<td>C</td>
+<td>B + D 增量回写</td>
+<td>Output KV 回写本身贡献多少？</td>
+</tr>
+<tr>
+<td>D</td>
+<td>A + D→P P2P 保留</td>
+<td>短间隔会话是否适合绕过 Store？</td>
+</tr>
+<tr>
+<td>E</td>
+<td>C + D 侧前缀差量接收</td>
+<td>联合优化能否降低 Handoff 字节？</td>
+</tr>
+<tr>
+<td>F</td>
+<td>E + 带宽/QoS 准入</td>
+<td>高负载下能否保护 P99 TPOT？</td>
+</tr>
+</tbody>
+</table></div>
+<p>每个组别应采集请求级 TTFT、TPOT、E2E、SLO goodput，分别记录 P 本地/远端命中 token 数、D 已承诺/实际恢复 token 数、各类传输的 bytes 与耗时、NIC/RDMA goodput、队列深度、HBM pin 时长、Store 驱逐率和有效写回复用率。对 D 侧 PUT，建议额外统计 <code>后来实际被消费的写回字节 / 写回总字节</code>，而不只统计写入成功率。</p>
+<p>正确性测试至少覆盖以下场景：下一轮在 PUT 完成前到达；D 发生 abort、preemption 或 worker restart；prefix namespace 或模型版本变化；异构 TP 布局不匹配；L3 prefetch 被拒绝；最后一个采样 token 未计算；speculative token 被拒绝；Hybrid State 在异步保存时发生更新。测试应检查与无缓存基线的 logits/输出在相应数值容差内一致，并检查请求生命周期不存在提前复用、重复释放和引用泄漏。</p>
+<p>Mooncake 联合博客的 <a href="https://vllm.ai/blog/2026-05-06-mooncake-store#performance" rel="noopener noreferrer" target="_blank">真实 Codex trace 结果</a>在 Kimi-2.5 NVFP4、12 张 GB200、1P1D 环境下报告总体吞吐提升 3.8×、P50 TTFT 改善 46×，缓存命中率从 1.7% 增至 92.2%。这些指标证明该联合方案在该负载下具有价值，但不能隔离 D 回写的独立贡献，也不能直接外推到 NPU 或网络受限的场景。上述 A–F 实验尚未执行。</p>
+<h2 id="section-11">结语：系统需要为可复用状态选择最低成本的下一跳</h2>
+<p>回到首轮 8K prompt、2K output 和次轮 4K tool result 的例子，系统真正需要判断的事情有三个：D 产生的 2K 是否值得保留，下一轮 P 应该在哪里恢复这 2K，以及 D 是否仍然需要接收整个 14K。Store、NIXL 和 HiCache 分别改变这些决策的可行路径。</p>
+<p><strong>PD 分离把执行阶段拆开，KV 池化让历史状态可达，而通信感知调度决定这种解耦是否真的降低系统成本。</strong> 对 DeepInfer 的最小实现，我会先把 D 增量保存与 P/D handoff 的生命周期分离，再实现 D 侧可恢复前缀协议。随后使用实际的设备间带宽、HBM 占用和 TPOT 约束决定 Store、P2P、多路径与局部执行的准入策略。下一篇可以进一步讨论异构 TP/CP 下的 KV layout、rank mapping 与多路径传输规划。</p>
+<h2 id="section-12">References</h2>
+<ol>
+<li><a href="https://vllm.ai/blog/2026-05-06-mooncake-store" rel="noopener noreferrer" target="_blank">Serving Agentic Workloads at Scale with vLLM x Mooncake</a>, Qiao et al., vLLM, 2026-05-06.</li>
+<li><a href="https://docs.vllm.ai/en/v0.33.0/features/mooncake_store_connector_usage/" rel="noopener noreferrer" target="_blank">MooncakeStoreConnector Usage Guide, v0.33.0</a>, vLLM. 该版本文档提供回写开关与拓扑约束。</li>
+<li><a href="https://vllm.ai/blog/2026-10-12-bidirectional-kvxfer-multiturn-agentic-workload" rel="noopener noreferrer" target="_blank">Improve TTFT for Multi-Turn Agentic Workloads with Bi-Directional KV Transfer in vLLM</a>, Sunita Nadampalli (AWS), 2026-10-12.</li>
+<li><a href="https://www.alibabacloud.com/blog/hicache-across-multi%E2%80%91parallelism-and-distributed-serving_603726" rel="noopener noreferrer" target="_blank">HiCache Across Multi-Parallelism and Distributed Serving</a>, Alibaba Cloud Community, 2026-11.</li>
+<li><a href="https://www.sglang.io/blog/hicache" rel="noopener noreferrer" target="_blank">HiCache in SGLang</a>, SGLang, 2026. 该文说明 L1/L2/L3 分层和 Hybrid State 的恢复问题。</li>
+<li><a href="https://arxiv.org/abs/2602.21548" rel="noopener noreferrer" target="_blank">DualPath: Breaking the Storage Bandwidth Bottleneck in Agentic LLM Inference</a>, Wu et al., 2026-02.</li>
+<li><a href="https://github.com/sgl-project/sglang/pull/43548" rel="noopener noreferrer" target="_blank">SGLang PR #43548</a> 与 <a href="https://github.com/sgl-project/sglang/issues/45416" rel="noopener noreferrer" target="_blank">PPD RFC #45416</a>. 前者是修复记录，后者是设计提案。</li>
+</ol>
+<p><em>本文使用公开博客、版本文档与论文组织机制；示例和成本模型均为作者推演，不代表真实跑分。具体功能以部署版本和硬件适配为准。</em></p>
+</main><footer>Why.J Synapse · AI Infra / Inference Systems · 2026</footer><dialog aria-label="技术插图放大"><button>关闭 / Esc</button><div class="zoom"></div></dialog><script>const toc=document.querySelector('.toc');function size(){if(innerWidth>1220)toc.open=true;else toc.open=false}size();let wide=innerWidth>1220;addEventListener('resize',()=>{if(wide!==(innerWidth>1220)){wide=!wide;size()}});const links=[...toc.querySelectorAll('a')];links.forEach(a=>a.addEventListener('click',()=>{if(!wide)toc.open=false}));const heads=[...document.querySelectorAll('main h2')];function update(){document.querySelector('#progress').style.width=(100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+'%';let active=heads.filter(h=>h.getBoundingClientRect().top<130).pop()||heads[0];links.forEach(a=>a.getAttribute('href')==='#'+active.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'))}addEventListener('scroll',update,{passive:true});update();const dialog=document.querySelector('dialog');function zoom(el){const clone=el.cloneNode(true);clone.removeAttribute('tabindex');clone.setAttribute('role','img');dialog.querySelector('.zoom').replaceChildren(clone);dialog.showModal()}document.querySelectorAll('figure svg').forEach(el=>{el.addEventListener('click',()=>zoom(el));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zoom(el)}})});dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});</script></body></html>
