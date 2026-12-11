@@ -25,7 +25,7 @@ description: >-
 | 一本书或一条规则怎样改变自己的选择 | [读书笔记](references/reading-notes.md) |
 | 论文、实验、源码或工作反馈怎样改变理解 | [研究笔记](references/research.md) |
 | 小红书短文或图文笔记 | [小红书交付](references/xiaohongshu.md) |
-| 微信公众号文章 | [公众号排版与复制](references/wechat-layout.md) |
+| 微信公众号文章 | [公众号排版与复制](references/wechat-layout.md) · [观点插图设计系统](references/IMAGE.md)（需要新作插图时） |
 
 从本入口按任务选读规则。需要交付适配时，再按载体选读排版规则。每份参考只说明自己的主题。
 

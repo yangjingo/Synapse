@@ -70,7 +70,7 @@
 2. **把证据接到它支撑的主张。** 一个段落涉及多个实现、实验或版本时，按主张拆句，把来源写成对应句子的主语、宾语或依据。保留锚文本并去掉链接格式，句子应当依然通顺，读者也应能判断点开会看到什么。段末、表格单元格或列表项如果只剩一串链接，就回到对应句子重新归因。句尾的链接可以保留在「维护者核对了〔本次 Actions 运行〕」这类句子里，链接是动词的宾语。
 3. **核对证据能证明什么。** 打开链接，确认目标能支撑所在句子的动作、条件和版本。用「方案规定」「主干实现」「测试记录显示」区分设计、实现和实测。生成其他格式后，检查链接是否仍位于原句以及锚文本和目标是否一致。
 
-例如，草稿写「数据到了，校验后放行。〔EPD RFC〕」。成稿可以写「按 [DeepInfer 的 Embedding 传输设计](https://github.com/yangjingo/cann-deepinfer-recipe/blob/d6e417015dd86f0d57c0ec180b7b6132da73910c/docs/modules/epd-kv-transfer/REQ-EKV-21-embedding-transfer.md#344-complete--ready)，P 的 Worker 在确认写入成功、设备可读且数据符合契约后发布 Ready。P 的调度器按照[准入规则](https://github.com/yangjingo/cann-deepinfer-recipe/blob/d6e417015dd86f0d57c0ec180b7b6132da73910c/docs/modules/epd-kv-transfer/REQ-EKV-21-embedding-transfer.md#36-p-实例何时执行-prefill)，等全部图片 Ready 且请求取得缓冲区引用后才安排 Prefill。」两个句子分别交代了组件、动作、条件及依据。
+例如，草稿写「数据到了，校验后放行。〔EPD RFC〕」。成稿可以写「按 [DeepInfer 的 Embedding 传输设计](https://github.com/yangjingo/cann-deepinfer-recipe/blob/b2429a1882a5845080749c66bf9f5cbf8de897eb/docs/modules/epd-kv-transfer/REQ-EKV-21-embedding-transfer.md#L183-L187)，P 确认写入成功、目标设备可读、字节范围和模型契约一致后发布 Ready。P 的调度器按照[准入规则](https://github.com/yangjingo/cann-deepinfer-recipe/blob/b2429a1882a5845080749c66bf9f5cbf8de897eb/docs/modules/epd-kv-transfer/REQ-EKV-21-embedding-transfer.md#L202-L204)，等本次请求的每张图片都已 Ready，且请求取得所有对应 Slice 的引用后，才安排 Prefill。」两个句子分别交代了组件、动作、条件及依据。
 
 ## 参考同行的写法
 
@@ -87,7 +87,6 @@
 | [Eugene Yan · Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/) | 每节用「机制 + 用途」命名，再用同一组问题解释为什么需要、机制是什么和怎么采用。 |
 | [Martin Kleppmann · How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) | 先用一次租约过期后的迟到写入暴露问题，再以 fencing token 和存储端检查回答。 |
 | [知乎 · 如何理解 attention 中的 Q、K、V](https://www.zhihu.com/tardis/bd/ans/3224081301) | 答主先交代 Q/K 用于计算权重、V 用于加权求和，再展开例子。提问标题体现读者的疑问，首段和答主自设的小标题体现回答的组织方式。 |
-
 
 ## 统一术语
 
