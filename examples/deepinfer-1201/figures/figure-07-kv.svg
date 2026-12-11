@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" font-family="system-ui, sans-serif">
+  <title>Logical blocks and physical pages</title>
+  <desc>The upper rows compare example logical block allocations using a shared index. The lower row compares the ACL allocation mode for the buffer that backs KV.</desc>
+  <rect x="0" y="0" width="720" height="405" rx="0" fill="#FAFAF7" stroke="none"/>
+  <text x="26" y="34" fill="#252521" font-size="20" font-weight="650" text-anchor="start">Logical allocation</text>
+  <text x="26" y="62" fill="#57574E" font-size="14" font-weight="400" text-anchor="start">One request receives four blocks in this example.</text>
+  <text x="26" y="129" fill="#252521" font-size="15" font-weight="650" text-anchor="start">Free List</text>
+  <text x="26" y="149" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Default</text>
+  <text x="26" y="189" fill="#252521" font-size="15" font-weight="650" text-anchor="start">Buddy</text>
+  <text x="26" y="209" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Optional</text>
+  <text x="174" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B0</text>
+  <rect x="155" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="155" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="219" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B1</text>
+  <rect x="200" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="219" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="200" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="264" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B2</text>
+  <rect x="245" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="245" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="309" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B3</text>
+  <rect x="290" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="309" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="290" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="354" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B4</text>
+  <rect x="335" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="335" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="354" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="399" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B5</text>
+  <rect x="380" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="380" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="399" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="444" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B6</text>
+  <rect x="425" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="425" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="444" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="489" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B7</text>
+  <rect x="470" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="470" y="172" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="489" y="194" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <text x="534" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B8</text>
+  <rect x="515" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="534" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="515" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="579" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B9</text>
+  <rect x="560" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="560" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="624" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B10</text>
+  <rect x="605" y="112" width="38" height="34" rx="3" fill="#FAEADB" stroke="#A54B22"/>
+  <text x="624" y="134" fill="#A54B22" font-size="12" font-weight="400" text-anchor="middle">●</text>
+  <rect x="605" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <text x="669" y="94" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">B11</text>
+  <rect x="650" y="112" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <rect x="650" y="172" width="38" height="34" rx="3" fill="#FAFAF7" stroke="#B6B1A6"/>
+  <path d="M26 236 H694" fill="none" stroke="#C7C2B9" stroke-width="1.7"/>
+  <text x="26" y="271" fill="#252521" font-size="20" font-weight="650" text-anchor="start">Device memory allocation</text>
+  <text x="26" y="297" fill="#57574E" font-size="14" font-weight="400" text-anchor="start">The ACL allocation mode applies to the memory backing the cache.</text>
+  <rect x="26" y="319" width="320" height="59" rx="6" fill="#F2F5F1" stroke="#C0C9BE"/>
+  <rect x="374" y="319" width="320" height="59" rx="6" fill="#F7F3EC" stroke="#CBC3B6"/>
+  <text x="43" y="342" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Previous mode</text>
+  <text x="43" y="363" fill="#252521" font-size="15" font-weight="650" text-anchor="start">HugePage First</text>
+  <text x="391" y="342" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">1201 KV allocation</text>
+  <text x="391" y="363" fill="#A54B22" font-size="15" font-weight="650" text-anchor="start">1 GiB HugePage Only</text>
+</svg>
