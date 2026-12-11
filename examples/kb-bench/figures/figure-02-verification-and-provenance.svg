@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 352" role="img" aria-label="两条证据流。受控运行和外部答案都可产生答卷。Verifier 对照私有 Golden 打分，受控运行另外提供执行记录。两类证据汇合到发布策略。" style="display:block;width:100%;height:auto;font-family:Segoe UI,Arial,sans-serif">
+<title>两条证据流。受控运行和外部答案都可产生答卷。Verifier 对照私有 Golden 打分，受控运行另外提供执行记录。两类证据汇合到发布策略。</title>
+<defs><marker id="verify-open" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 7.5 4.5 1 8" fill="none" stroke="#5D625A" stroke-width="1.3"/></marker><marker id="verify-accent" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 7.5 4.5 1 8" fill="none" stroke="#C45A20" stroke-width="1.3"/></marker></defs>
+<rect width="760" height="352" rx="8" fill="#EEEDE4"/>
+<rect x="14" y="14" width="732" height="324" rx="5" fill="#F9F8F3"/>
+<rect x="39" y="52" width="150" height="54" rx="5" fill="#E9EBEF" stroke="#99998F" stroke-width="1.2"/>
+<text x="114.0" y="84.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Managed Run</text>
+<rect x="39" y="165" width="150" height="54" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
+<text x="114.0" y="197.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">External Answer</text>
+<rect x="230" y="52" width="157" height="54" rx="5" fill="#E9EBEF" stroke="#99998F" stroke-width="1.2"/>
+<text x="308.5" y="84.44" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Execution Record</text>
+<rect x="230" y="165" width="157" height="54" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
+<text x="308.5" y="197.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Answer Bundle</text>
+<rect x="230" y="263" width="157" height="54" rx="5" fill="#EEEFDF" stroke="#99998F" stroke-width="1.2"/>
+<text x="308.5" y="295.78" text-anchor="middle" font-size="17" font-weight="600" fill="#30302D">Private Golden</text>
+<rect x="433" y="165" width="150" height="54" rx="5" fill="#F9E5D2" stroke="#C45A20" stroke-width="1.7"/>
+<text x="508.0" y="187.94" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Objective</text>
+<text x="508.0" y="206.94" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Verifier</text>
+<rect x="433" y="263" width="150" height="54" rx="5" fill="#F9E5D2" stroke="#99998F" stroke-width="1.2"/>
+<text x="508.0" y="295.44" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Assessment</text>
+<rect x="613" y="62" width="110" height="65" rx="5" fill="#E9EBEF" stroke="#99998F" stroke-width="1.2"/>
+<text x="668.0" y="90.44" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Publication</text>
+<text x="668.0" y="109.44" text-anchor="middle" font-size="16" font-weight="600" fill="#30302D">Policy</text>
+<rect x="613" y="175" width="110" height="49" rx="5" fill="#EDEDE4" stroke="#99998F" stroke-width="1.2"/>
+<text x="668.0" y="204.6" text-anchor="middle" font-size="15" font-weight="600" fill="#30302D">Leaderboard</text>
+<path d="M189 79 H230" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#verify-open)"/>
+<path d="M111 106 V144 H306 V165" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#verify-open)"/>
+<path d="M189 192 H230" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#verify-accent)"/>
+<path d="M387 192 H433" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#verify-accent)"/>
+<path d="M387 290 H406 V211 H433" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#verify-open)"/>
+<path d="M507 219 V263" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#verify-accent)"/>
+<path d="M387 79 H613" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#verify-open)"/>
+<path d="M583 290 H596 V108 H613" fill="none" stroke="#C45A20" stroke-width="1.7" marker-end="url(#verify-accent)"/>
+<path d="M668 127 V175" fill="none" stroke="#5D625A" stroke-width="1.2" marker-end="url(#verify-open)"/>
+</svg>
