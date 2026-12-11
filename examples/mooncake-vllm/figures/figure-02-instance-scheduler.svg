@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="880" viewBox="0 0 1200 880">
+<title>vLLM 单实例内的调度与 KV 传输</title>
+<desc>实例内 Scheduler 选择请求并管理 KV 块，Connector 调度侧封装元数据，经执行器发送 Worker Connector。Worker 执行传输并返回结果。</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#21483e"/></marker>
+<style>text{font-family:"Noto Sans CJK SC",sans-serif;fill:#163b32}.title{font-size:29px;font-weight:700}.sub{font-size:17px;fill:#365c52}.label{font-size:18px;font-weight:700;letter-spacing:1px}.name{font-size:22px;font-weight:700}.small{font-size:16px;fill:#365c52}.area{fill:#f9fbfa;stroke:#acc5b9;stroke-width:1.5}.box{fill:#eef6f2;stroke:#84a998;stroke-width:1.5}.arrow{fill:none;stroke:#21483e;stroke-width:2.2;marker-end:url(#arrow)}.dash{stroke-dasharray:7 5}</style>
+</defs>
+<rect width="1200" height="880" fill="#fff"/>
+<text x="66" y="68" class="title">vLLM 单实例内的 Scheduler 与 Connector</text>
+<text x="66" y="101" class="sub">请求调度、KV 块分配、传输执行与完成回报</text>
+
+<rect x="58" y="140" width="1084" height="292" rx="18" class="area"/>
+<text x="83" y="175" class="label">ENGINECORE · 调度侧</text>
+<rect x="90" y="208" width="272" height="110" rx="10" class="box"/>
+<text x="226" y="243" text-anchor="middle" class="name">vLLM Scheduler</text>
+<text x="226" y="275" text-anchor="middle" class="small">请求状态 · Token 预算</text>
+<text x="226" y="299" text-anchor="middle" class="small">KV 就绪后继续准入</text>
+<rect x="464" y="208" width="290" height="110" rx="10" class="box"/>
+<text x="609" y="243" text-anchor="middle" class="name">Scheduler Connector</text>
+<text x="609" y="275" text-anchor="middle" class="small">外部命中 · 任务元数据</text>
+<text x="609" y="299" text-anchor="middle" class="small">P/D 或 Store 的调度逻辑</text>
+<rect x="850" y="208" width="255" height="110" rx="10" class="box"/>
+<text x="977.5" y="243" text-anchor="middle" class="name">KVCacheManager</text>
+<text x="977.5" y="275" text-anchor="middle" class="small">本地 KV 块分配与回收</text>
+<path d="M363 263H455" class="arrow"/>
+<text x="409" y="249" text-anchor="middle" class="small">查询命中</text>
+<path d="M226 319V350H977V325" class="arrow"/>
+<rect x="472" y="333" width="252" height="28" fill="#f9fbfa"/>
+<text x="598" y="354" text-anchor="middle" class="small">分配本地块并记录块信息</text>
+
+<rect x="58" y="504" width="1084" height="265" rx="18" class="area"/>
+<text x="83" y="540" class="label">WORKER · 执行侧</text>
+<rect x="473" y="586" width="272" height="105" rx="10" class="box"/>
+<text x="609" y="622" text-anchor="middle" class="name">Worker Connector</text>
+<text x="609" y="653" text-anchor="middle" class="small">注册 KV 缓冲区 · 提交传输</text>
+<rect x="102" y="586" width="288" height="105" rx="10" class="box"/>
+<text x="246" y="622" text-anchor="middle" class="name">Transfer Engine</text>
+<text x="246" y="653" text-anchor="middle" class="small">管理端点与执行数据搬运</text>
+<rect x="850" y="586" width="255" height="105" rx="10" class="box"/>
+<text x="977" y="622" text-anchor="middle" class="name">远端 P / D 或 Store</text>
+<text x="977" y="653" text-anchor="middle" class="small">根据 Connector 决定对端</text>
+<path d="M472 638H398" class="arrow"/>
+<path d="M745 638H842" class="arrow"/>
+
+<path d="M609 319V578" class="arrow"/>
+<rect x="623" y="451" width="270" height="28" fill="#ffffff"/>
+<text x="634" y="471" class="small">SchedulerOutput + metadata</text>
+<path d="M473 680H430V475H127V326" class="arrow dash"/>
+<rect x="147" y="461" width="205" height="28" fill="#fff"/>
+<text x="147" y="482" class="small">Worker 返回完成 / 失败</text>
+<text x="600" y="816" text-anchor="middle" class="small">调度侧与 Worker 侧各持有 Connector 实例，通过 Executor 交接任务和结果</text>
+<text x="1135" y="847" text-anchor="end" fill="#9db5a9" font-size="16" font-style="italic">yj</text>
+</svg>
