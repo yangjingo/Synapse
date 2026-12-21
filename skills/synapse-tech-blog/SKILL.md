@@ -21,7 +21,7 @@ description: >-
 | 系统、模型与工程机制 | [技术文章](references/blog.md) |
 | 论文解读、论文合成或 YJ Paper | [论文解读](references/paper.md) |
 | 团队、项目与工程决策 | [技术复盘](references/techreview.md) |
-| Blog、Paper 或 Slides 制图、重绘与验收 | [Warm Minimal Research 技术插图](references/image.md) |
+| Blog、Paper 或 Slides 制图、重绘与验收，含多实例架构图 | [Warm Minimal Research 技术插图](references/image.md) |
 | 离线 HTML、Pretext 版式与文章内交互 | [HTML 排版](references/html-layout.md) · [Why.J Theater 博客模板](templates/whyj-theater-blog.html) |
 | 多来源资料提取与结构化中间稿 | [资料提取](workflows/forge/WORKFLOW.md) · [DSL 格式](workflows/forge/FORGE.DSL.md) |
 
@@ -29,4 +29,4 @@ description: >-
 
 - 连读主标题、目录与各节的场景和回答，核对阅读顺序、证据及成稿中的强调是否清楚。
 - 在生成 HTML、交付 Markdown 或提交 PR 前，按[文字结构](references/text.md#逐段核对主体与证据)逐段核对动作主体、主张和证据。先修正文，再生成其他格式。输出后对照审定稿，核对链接所在句子、锚文本和目标。
-- 修订时对照作者指定保留的内容。用同一份审定稿核对各语言和格式中的术语、数值、图序和链接。交付插图前执行技术插图规范中的逐项验收。
+- 修订时对照作者指定保留的内容。用同一份审定稿核对各语言和格式中的术语、数值、图序和链接。交付插图前执行技术插图规范中的逐项验收。多实例图沿列核对职责，沿行核对通信，单独检查共享范围。

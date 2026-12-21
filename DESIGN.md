@@ -109,6 +109,12 @@ Start at 16:9 for landscape figures. Adjust the aspect ratio to fit the medium a
 | Data flow or state | Identify producers, consumers, and state boundaries. Use bands for continuous ranges and points for discrete checkpoints. |
 | Evidence chart | Plot the source data and preserve the axes, units, baselines, and experimental conditions. |
 
+### Align multi-instance diagrams
+
+Give each repeated stack the same row centers. Reserve a column for each communication lane, sized for its longest label and clearance on both sides. For similar three-stack diagrams, start with nodes at 80% of the instance width, vertical gaps at 1.2 times the node height, and dense communication lanes at 55% of the instance width. Adjust for text and actual topology. Align only comparable roles across different stacks.
+
+Span shared pools across their consumers. Align internal tiers with the inner nodes and route direct access around intervening tiers. Place the legend in unused space. For a dense grid, try 20 / 16 / 14 / 11.5 CSS px for figure title, group titles, nodes and protocols. Emphasize titles and keep repeated nodes at regular weight.
+
 ### Display sizes
 
 | Destination | What to check |
@@ -126,7 +132,8 @@ Use light fills, fine outlines, and space between groups to convey hierarchy. Es
 | Shape | Meaning |
 | --- | --- |
 | Rounded rectangle | Module, scheduling, or compute node. Align nodes at the same level to a common baseline. |
-| Ellipse | Cache or persistent state. |
+| Ellipse | Individual cache or persistent state. |
+| Long capsule | Shared storage tier within a pool. |
 | Diamond | Choice or decision. Label the conditions on outgoing edges. |
 | Thin-outline container | Instance, subsystem, or repeated group. A dashed outline may mark a conditional group. |
 | Open arrowhead | A directed relationship. Place the tip at the receiving port and represent one relationship per edge. |
@@ -145,6 +152,8 @@ Use short English labels. Preserve implementation names, capitalization, formula
 | Conditional path | Lighter dashed line with a short label naming the trigger. |
 
 Route architecture edges horizontally, vertically, or with right-angle bends. Use top and bottom ports for vertical handoffs and opposing side ports for cross-instance handoffs. Give parallel edges separate ports and lanes. Keep labels next to their edges and clear of arrowheads, corners, and crossings.
+
+Use small rounded bends where space permits. Prefer labels to the right of vertical runs or above horizontal runs. A long unbranched segment may break around a centered label. Reserve double-ended arrows for symmetric relations. If dashes encode control metadata, use explicit labels and a legend to distinguish replies and optional paths.
 
 ### Worked example: cache read
 
