@@ -7,7 +7,7 @@ omitted:
     reason: Shapes follow the component role. Corner radii scale with the finished figure.
 colors:
   primary: "#F9E5D2"
-  canvas: "#EEEDE4"
+  canvas: "#FFFFFF"
   surface: "#F9F8F3"
   module: "#EDEDE4"
   coordinator: "#E9EBEF"
@@ -81,7 +81,7 @@ Use editable SVG or deterministic HTML for complex architecture, operators, form
 
 | Token | Role |
 | --- | --- |
-| `canvas` / `surface` | Warm ivory canvas and lighter content panels. |
+| `canvas` / `surface` | Use pure white (`#FFFFFF`) for the page and figure canvas. Keep the existing panel and module fills. |
 | `module` | Standard modules and decision nodes. |
 | `coordinator` | Schedulers or shared coordination layers that need a distinct treatment. |
 | `primary` | Compute units that readers need to identify separately. |
@@ -172,7 +172,7 @@ Use `standard-node` for **Worker** and `storage-node` for **Cache**. Put both on
 
 ```text
 Answer [one reading question] for [medium and display size].
-Use Warm Minimal Research and follow [node table] and [edge table].
+Use Warm Minimal Research on a pure white (#FFFFFF) canvas. Follow [node table] and [edge table].
 Preserve [source and version, original topology, exact labels, formulas and units].
 Draw the main path [input to output] with orthogonal edges and arrows on the receiving ports.
 Use [group count, layer ranges and exceptions] where units repeat.
