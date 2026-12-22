@@ -20,7 +20,7 @@
       .data { stroke-width:1.8 }
     </style>
   </defs>
-  <rect width="760" height="500" fill="#EEEDE4" style="stroke:none"/>
+  <rect width="760" height="500" fill="#FFFFFF" style="stroke:none"/>
   <text x="380" y="30" font-size="21" font-weight="bold">EPD with a shared KV pool</text>
   <rect x="312" y="47" width="136" height="28" rx="6" fill="#E9EBEF"/>
   <text class="head" x="380" y="67">Router</text>
