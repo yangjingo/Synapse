@@ -100,6 +100,7 @@ Version: Synapse v{version} | Author: Why.J | Date: YYYY/MM/DD
 ```
 
 - Grid layout (65%/35%). Must have pulse + visual-box.
+- Draft one guiding question per content slide in the plan or speaker notes. Write the visible heading separately. Reserve question headings for a genuine puzzle, decision, or discussion.
 - Use a complete statement for a claim-bearing heading. Name the component, its action, and the effect or condition the page explains.
 - Visual-box: finished `::image` OR `::code` OR `::math`; prompt text is planning metadata, not slide content.
 - Verify new technical figures using the shared Warm Minimal Research acceptance checks before referencing them in `::image`.
