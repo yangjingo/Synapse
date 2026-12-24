@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" font-family="system-ui, sans-serif">
+  <title>Token traffic and expert weight movement</title>
+  <desc>Activations and expert outputs travel in opposite directions during a forward pass. During expert shuffle, the destination requests a remote read and the source supplies the weight payload.</desc>
+  <defs><marker id="moe-data" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 1 7" fill="none" stroke="#567663" stroke-width="1.4"/></marker><marker id="weight-data" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 1 7" fill="none" stroke="#A54B22" stroke-width="1.4"/></marker><marker id="weight-control" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" viewBox="0 0 8 8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 1 7" fill="none" stroke="#57574E" stroke-width="1.4"/></marker></defs>
+  <rect x="0" y="0" width="720" height="405" rx="0" fill="#FAFAF7" stroke="none"/>
+  <rect x="26" y="63" width="320" height="265" rx="6" fill="#F2F5F1" stroke="#C0C9BE"/>
+  <rect x="374" y="63" width="320" height="265" rx="6" fill="#F7F3EC" stroke="#CBC3B6"/>
+  <text x="44" y="97" fill="#252521" font-size="20" font-weight="650" text-anchor="start">MoE Forward</text>
+  <text x="392" y="97" fill="#252521" font-size="20" font-weight="650" text-anchor="start">Expert weight shuffle</text>
+  <text x="44" y="121" fill="#57574E" font-size="14" font-weight="400" text-anchor="start">Each MoE layer</text>
+  <text x="392" y="121" fill="#57574E" font-size="14" font-weight="400" text-anchor="start">When expert placement changes</text>
+  <rect x="43" y="159" width="82" height="120" rx="6" fill="#FAFAF7" stroke="#96928A"/><text x="84.0" y="224.0" fill="#252521" font-size="13" font-weight="600" text-anchor="middle">Token rank</text>
+  <rect x="247" y="159" width="82" height="120" rx="6" fill="#FAFAF7" stroke="#96928A"/><text x="288.0" y="224.0" fill="#252521" font-size="13" font-weight="600" text-anchor="middle">Expert rank</text>
+  <rect x="391" y="159" width="83" height="120" rx="6" fill="#FAFAF7" stroke="#96928A"/><text x="432.5" y="224.0" fill="#252521" font-size="13" font-weight="600" text-anchor="middle">Source rank</text>
+  <rect x="593" y="159" width="83" height="120" rx="6" fill="#FAFAF7" stroke="#96928A"/><text x="634.5" y="224.0" fill="#252521" font-size="13" font-weight="600" text-anchor="middle">Target rank</text>
+  <path d="M125 192 H247" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#moe-data)"/>
+  <text x="186" y="178" fill="#567663" font-size="13" font-weight="400" text-anchor="middle">Activations</text>
+  <path d="M247 247 H125" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#moe-data)"/>
+  <text x="186" y="267" fill="#567663" font-size="13" font-weight="400" text-anchor="middle">Expert outputs</text>
+  <path d="M593 192 H474" fill="none" stroke="#57574E" stroke-width="1.7" marker-end="url(#weight-control)" stroke-dasharray="5 4"/>
+  <text x="533.5" y="178" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">Remote read</text>
+  <path d="M474 247 H593" fill="none" stroke="#A54B22" stroke-width="1.7" marker-end="url(#weight-data)"/>
+  <text x="533.5" y="267" fill="#A54B22" font-size="13" font-weight="400" text-anchor="middle">Weight payload</text>
+  <text x="186" y="308" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">Dispatch / Combine</text>
+  <text x="534" y="308" fill="#57574E" font-size="13" font-weight="400" text-anchor="middle">ACLSHMEM UDMA</text>
+  <path d="M127 361 H154" fill="none" stroke="#567663" stroke-width="1.7" marker-end="url(#moe-data)"/>
+  <text x="163" y="366" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Data movement</text>
+  <path d="M376 361 H403" fill="none" stroke="#57574E" stroke-width="1.7" marker-end="url(#weight-control)" stroke-dasharray="5 4"/>
+  <text x="412" y="366" fill="#57574E" font-size="13" font-weight="400" text-anchor="start">Read issued by the target</text>
+</svg>

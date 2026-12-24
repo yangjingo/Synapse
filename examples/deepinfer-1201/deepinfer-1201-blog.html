@@ -1,0 +1,3042 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepInfer 1201 的推理优化，如何验证线上收益？</title>
+  <style>
+    :root {
+      --bg: #FAFAF7;
+      --ink: #1A1A1A;
+      --muted: #8A7F70;
+      --accent: #C45A20;
+      --accent-light: #FDF0E6;
+      --border: #E8E2D8;
+      --section-rule-space: 40px;
+      --serif: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+      --sans: 'Inter', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--bg); color: var(--ink); }
+    body { min-height: 100vh; padding-bottom: 48px; }
+
+    .page { max-width: 700px; margin: 0 auto; padding: 72px 24px 0; }
+
+
+    .article-header, .article-body { min-width: 0; }
+    .article-toc {
+      --toc-ink: #635749;
+      --toc-active: #843C18;
+      color: var(--toc-ink);
+      font: 400 13px/1.45 var(--sans);
+    }
+    .toc-heading {
+      padding: 0 12px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink);
+      font: 700 20px/1.25 var(--serif);
+    }
+    .toc-toggle { display: none; }
+    .toc-list {
+      list-style: none;
+      padding: 7px 3px 5px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      overscroll-behavior-y: contain;
+    }
+    .toc-list li + li { margin-top: 2px; }
+    .toc-list li.toc-break {
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+      padding-top: 9px;
+    }
+    .toc-list a {
+      position: relative;
+      display: block;
+      padding: 8px 10px 8px 13px;
+      border-radius: 0 3px 3px 0;
+      color: inherit;
+      overflow-wrap: anywhere;
+      text-decoration: none;
+    }
+    .toc-list a:hover { background: #F3EFE8; color: var(--ink); }
+    .toc-list a[aria-current='location'] {
+      background: var(--accent-light);
+      color: var(--toc-active);
+      font-weight: 650;
+    }
+    .toc-list a[aria-current='location']::before {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 2px;
+      background: var(--accent);
+      content: '';
+    }
+    .toc-list a:focus-visible, .toc-toggle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    #sections-wrap > .section[id] { scroll-margin-top: 30px; }
+
+    @media (min-width: 1100px) {
+      .page {
+        display: grid;
+        max-width: none;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 652px) minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+      }
+      .article-header { grid-area: 1 / 2; }
+      .article-body { grid-area: 2 / 2; }
+      .article-toc {
+        grid-area: 2 / 1;
+        position: sticky;
+        top: 32px;
+        align-self: start;
+        justify-self: end;
+        width: min(220px, calc(100% - 28px));
+        margin-top: var(--section-rule-space);
+        margin-right: 28px;
+        border-top: 1px solid var(--border);
+      }
+      .toc-heading { padding: 12px 12px 7px; border-bottom: 0; }
+      .toc-list { max-height: calc(100vh - 110px); }
+    }
+    @media (max-width: 1099px) {
+      .article-toc {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        margin-top: 23px;
+        border-block: 1px solid var(--border);
+        background: var(--bg);
+      }
+      .toc-heading { display: none; }
+      .toc-toggle {
+        display: flex;
+        width: 100%;
+        min-height: 45px;
+        gap: 12px;
+        align-items: center;
+        padding: 0 12px;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font: 700 15px/1.3 var(--serif);
+        text-align: left;
+        cursor: pointer;
+      }
+      .toc-toggle::after {
+        flex: 0 0 auto;
+        width: 7px;
+        height: 7px;
+        margin: -4px 2px 0 auto;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(45deg);
+        content: '';
+      }
+      .toc-toggle[aria-expanded='true']::after { margin-top: 3px; transform: rotate(225deg); }
+      .toc-preview {
+        overflow: hidden;
+        color: var(--toc-ink);
+        font: 400 12px/1.35 var(--sans);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .toc-toggle[aria-expanded='false'] + .toc-list { display: none; }
+      .toc-list { max-height: min(52vh, 403px); border-top: 1px solid var(--border); }
+      .toc-list a { display: flex; min-height: 44px; align-items: center; }
+      #sections-wrap > .section[id] { scroll-margin-top: 66px; }
+    }
+
+    .title-line {
+      display: block;
+      font-family: var(--serif);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.03em;
+    }
+    .lead-block {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 15.5px;
+      line-height: 26px;
+      color: var(--muted);
+      margin: 16px 0 0;
+    }
+    .hr { height: 1px; background: var(--border); margin: var(--section-rule-space) 0; }
+
+    .section { margin-top: 40px; }
+    .section-h {
+      font: 700 15px/1.3 var(--sans);
+      color: var(--accent);
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+    }
+    .section-body {
+      font: 400 17px/30px var(--serif);
+      color: var(--ink);
+    }
+    .section-body > * + * { margin-top: 12px; }
+    .section-body a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-color: rgba(196,90,32,0.3);
+      text-underline-offset: 2px;
+      transition: text-decoration-color 0.2s;
+    }
+    .section-body a:hover {
+      text-decoration-color: var(--accent);
+    }
+    .callout {
+      position: relative;
+      margin: 20px 0;
+      padding: 16px 20px 16px 24px;
+      background: var(--accent-light);
+      border-radius: 4px;
+      font: 500 15px/25px var(--sans);
+      color: #6B3A12;
+    }
+    .callout::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--accent);
+      border-radius: 4px 0 0 4px;
+    }
+    .figure-block {
+      margin: 32px auto;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #F5F3EE;
+      max-width: 100%;
+    }
+    .figure-block img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 70vh;
+      object-fit: contain;
+      object-position: center;
+      background: #fff;
+      cursor: zoom-in;
+      transition: transform 0.3s ease;
+    }
+    .figure-block.zoomed {
+      position: fixed;
+      inset: 0;
+      max-width: none;
+      margin: 0;
+      border-radius: 0;
+      z-index: 100;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .figure-block.zoomed img {
+      max-height: none;
+      width: auto;
+      max-width: 95vw;
+      max-height: 95vh;
+      cursor: zoom-out;
+    }
+    .figure-block.zoomed .figure-caption {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.6);
+      color: #eee;
+      border-radius: 4px;
+      padding: 6px 14px;
+    }
+    .figure-caption {
+      padding: 10px 16px 4px;
+      font: 500 13px/20px var(--sans);
+      color: var(--muted);
+    }
+    .figure-prompt-vis {
+      padding: 4px 16px 12px;
+      font: 400 11.5px/17px var(--sans);
+      color: #B0A898;
+      border-top: 1px solid #E8E2D8;
+      margin-top: 2px;
+    }
+    .figure-placeholder {
+      padding: 32px 20px;
+      text-align: center;
+      background: #EDEBE6;
+    }
+    .figure-placeholder-icon {
+      font: 700 28px/1 var(--sans);
+      color: var(--border);
+      margin-bottom: 8px;
+    }
+    .figure-placeholder-label {
+      font: 600 13px/1 var(--sans);
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .figure-placeholder-prompt {
+      font: 400 12px/18px var(--sans);
+      color: var(--muted);
+      max-width: 480px;
+      margin: 0 auto;
+      white-space: pre-wrap;
+    }
+    .meta-tag {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font: 700 11px/1 var(--sans);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .meta-date {
+      font: 500 13px/1 var(--sans);
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+
+    #reading-ripple {
+      position: fixed;
+      width: 92px;
+      height: 92px;
+      border: 2px solid var(--accent, #C45A20);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 50;
+    }
+    #reading-ripple::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(196, 90, 32, .58);
+      border-radius: 50%;
+    }
+    #reading-ripple[hidden] { display: none; }
+  </style>
+<style>
+    .figure-zoom-target { cursor: zoom-in; }
+    .figure-block.zoomed .figure-zoom-target { cursor: zoom-out; }
+    .figure-zoom-target:focus-visible { outline: 2px solid var(--accent,#C45A20); outline-offset: -2px; }
+
+    .figure-block[data-native].zoomed { flex-direction: column; padding: 14px; }
+    .figure-block[data-native].zoomed .figure-content { width: min(92vw,980px); }
+    .figure-block[data-native].zoomed .figure-caption { position: static; transform: none; margin: 6px auto 0; }
+    .figure-block { background: transparent; }
+    .figure-block img { background: #EEEDE4; border-radius: 6px; }
+    .figure-caption { padding: 9px 0 0; font: 400 14px/1.55 var(--sans); color: #5C584F; }
+    .figure-caption strong { display: block; font-weight: 600; }
+    .figure-caption p { margin-top: 3px; }
+    .figure-caption a { color: inherit; text-underline-offset: .17em; }
+    .figure-block.zoomed { z-index: 110; overscroll-behavior: contain; }
+    .figure-block.zoomed .figure-caption { width: min(92vw, 760px); }
+    .figure-prompt-vis { display: none; }
+    @media (max-width: 700px) {
+      .figure-block.zoomed { display: block; overflow: auto; padding: 14px; }
+      .figure-block.zoomed img { width: 700px; max-width: none; max-height: none; }
+      .figure-block[data-native].zoomed .figure-content { width: 700px; max-width: none; }
+      .figure-block[data-native].zoomed .figure-caption { position: sticky; left: 0; width: min(92vw, 700px); margin-inline: 0; }
+      .figure-block.zoomed .figure-caption {
+        position: static;
+        transform: none;
+        width: auto;
+        margin-top: 10px;
+        padding: 4px 0;
+      }
+    }
+</style>
+<style>.table-scroll{overflow-x:auto;margin:20px 0} .table-scroll table{border-collapse:collapse;width:100%;font:14px/1.6 var(--sans);min-width:400px} .table-scroll th,.table-scroll td{padding:10px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)} .table-scroll th{background:#EEEDE4;font-weight:600} .section-body code{overflow-wrap:anywhere} .econ-model{border:1px solid var(--border);padding:18px;background:#F9F8F3} .econ-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0} .econ-inputs label{font:13px/1.5 var(--sans);display:flex;flex-direction:column;gap:4px} .econ-inputs input,.econ-inputs select{width:100%;padding:8px;border:1px solid var(--border);background:white;border-radius:3px;font:14px var(--sans)} .econ-results{white-space:pre-line;font:15px/1.8 var(--sans);padding:10px 0;border-top:1px solid var(--border)} @media(max-width:480px){.econ-inputs{grid-template-columns:1fr}}
+.econ-presets{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.econ-presets button{font:600 13px/1.5 var(--sans);padding:7px 12px;border:1px solid #9D8C7A;border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+.econ-presets button[aria-pressed=true]{border-color:var(--accent);background:#FAEADB;color:#783A20}
+.econ-track{display:grid;grid-template-columns:53px minmax(0,1fr) 51px;gap:8px;align-items:center;font:13px/1.5 var(--sans);margin:6px 0}
+.econ-bar{height:10px;border-radius:2px;background:#E7E4DB}
+.econ-bar::before{content:'';display:block;width:var(--fraction,0%);height:100%;border-radius:2px;background:#567663}
+.econ-track[data-limit=true] .econ-bar::before{background:#A54B22}
+.econ-rate{text-align:right;font-variant-numeric:tabular-nums}
+.econ-results{display:block;margin-top:12px}
+.econ-model summary{cursor:pointer;font:600 13px/1.6 var(--sans);margin:5px 0 12px}
+.econ-model .econ-note{font:13px/1.65 var(--sans);margin:12px 0 0;color:#57574E}
+</style></head>
+<body>
+<span id="reading-ripple" aria-hidden="true" hidden></span>
+<div class="page">
+  <header class="article-header">
+    <div class="meta-date" id="article-meta"></div>
+
+    <!-- ① pretext 自适应标题 -->
+    <h1 id="title-wrap"></h1>
+
+    <!-- ② pretext 测量 lead，CSS 正常渲染 -->
+    <div id="lead-wrap"></div>
+
+  </header>
+  <nav class="article-toc" aria-label="目录" hidden>
+    <div class="toc-heading" aria-hidden="true">目录</div>
+    <button type="button" class="toc-toggle" aria-controls="article-toc-list" aria-expanded="false">
+      <span class="toc-toggle-label">目录</span><span class="toc-preview" aria-hidden="true"></span>
+    </button>
+    <ol class="toc-list" id="article-toc-list"></ol>
+  </nav>
+  <div class="article-body">
+    <div class="hr"></div>
+
+    <!-- ③ 正文（pretext 测量高度，CSS 正常渲染） -->
+    <main id="sections-wrap"></main>
+  </div>
+
+</div>
+
+
+<script type="module">
+// ═══════════════════════════════════════
+// ① pretext.js 完整内联
+// ═══════════════════════════════════════
+// src/bidi.ts
+var baseTypes = [
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "S",
+  "B",
+  "S",
+  "WS",
+  "B",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "B",
+  "B",
+  "B",
+  "S",
+  "WS",
+  "ON",
+  "ON",
+  "ET",
+  "ET",
+  "ET",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "CS",
+  "ON",
+  "CS",
+  "ON",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "B",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "CS",
+  "ON",
+  "ET",
+  "ET",
+  "ET",
+  "ET",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ET",
+  "ET",
+  "EN",
+  "EN",
+  "ON",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "EN",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L"
+];
+var arabicTypes = [
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "CS",
+  "AL",
+  "ON",
+  "ON",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "ET",
+  "AN",
+  "AN",
+  "AL",
+  "AL",
+  "AL",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "ON",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL"
+];
+function classifyChar(charCode) {
+  if (charCode <= 255)
+    return baseTypes[charCode];
+  if (1424 <= charCode && charCode <= 1524)
+    return "R";
+  if (1536 <= charCode && charCode <= 1791)
+    return arabicTypes[charCode & 255];
+  if (1792 <= charCode && charCode <= 2220)
+    return "AL";
+  return "L";
+}
+function computeBidiLevels(str) {
+  const len = str.length;
+  if (len === 0)
+    return null;
+  const types = new Array(len);
+  let numBidi = 0;
+  for (let i = 0;i < len; i++) {
+    const t = classifyChar(str.charCodeAt(i));
+    if (t === "R" || t === "AL" || t === "AN")
+      numBidi++;
+    types[i] = t;
+  }
+  if (numBidi === 0)
+    return null;
+  const startLevel = len / numBidi < 0.3 ? 0 : 1;
+  const levels = new Int8Array(len);
+  for (let i = 0;i < len; i++)
+    levels[i] = startLevel;
+  const e = startLevel & 1 ? "R" : "L";
+  const sor = e;
+  let lastType = sor;
+  for (let i = 0;i < len; i++) {
+    if (types[i] === "NSM")
+      types[i] = lastType;
+    else
+      lastType = types[i];
+  }
+  lastType = sor;
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if (t === "EN")
+      types[i] = lastType === "AL" ? "AN" : "EN";
+    else if (t === "R" || t === "L" || t === "AL")
+      lastType = t;
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] === "AL")
+      types[i] = "R";
+  }
+  for (let i = 1;i < len - 1; i++) {
+    if (types[i] === "ES" && types[i - 1] === "EN" && types[i + 1] === "EN") {
+      types[i] = "EN";
+    }
+    if (types[i] === "CS" && (types[i - 1] === "EN" || types[i - 1] === "AN") && types[i + 1] === types[i - 1]) {
+      types[i] = types[i - 1];
+    }
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] !== "EN")
+      continue;
+    let j;
+    for (j = i - 1;j >= 0 && types[j] === "ET"; j--)
+      types[j] = "EN";
+    for (j = i + 1;j < len && types[j] === "ET"; j++)
+      types[j] = "EN";
+  }
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if (t === "WS" || t === "ES" || t === "ET" || t === "CS")
+      types[i] = "ON";
+  }
+  lastType = sor;
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if (t === "EN")
+      types[i] = lastType === "L" ? "L" : "EN";
+    else if (t === "R" || t === "L")
+      lastType = t;
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] !== "ON")
+      continue;
+    let end = i + 1;
+    while (end < len && types[end] === "ON")
+      end++;
+    const before = i > 0 ? types[i - 1] : sor;
+    const after = end < len ? types[end] : sor;
+    const bDir = before !== "L" ? "R" : "L";
+    const aDir = after !== "L" ? "R" : "L";
+    if (bDir === aDir) {
+      for (let j = i;j < end; j++)
+        types[j] = bDir;
+    }
+    i = end - 1;
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] === "ON")
+      types[i] = e;
+  }
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if ((levels[i] & 1) === 0) {
+      if (t === "R")
+        levels[i]++;
+      else if (t === "AN" || t === "EN")
+        levels[i] += 2;
+    } else if (t === "L" || t === "AN" || t === "EN") {
+      levels[i]++;
+    }
+  }
+  return levels;
+}
+function computeSegmentLevels(normalized, segStarts) {
+  const bidiLevels = computeBidiLevels(normalized);
+  if (bidiLevels === null)
+    return null;
+  const segLevels = new Int8Array(segStarts.length);
+  for (let i = 0;i < segStarts.length; i++) {
+    segLevels[i] = bidiLevels[segStarts[i]];
+  }
+  return segLevels;
+}
+
+// src/analysis.ts
+var collapsibleWhitespaceRunRe = /[ \t\n\r\f]+/g;
+var needsWhitespaceNormalizationRe = /[\t\n\r\f]| {2,}|^ | $/;
+function normalizeWhitespaceNormal(text) {
+  if (!needsWhitespaceNormalizationRe.test(text))
+    return text;
+  let normalized = text.replace(collapsibleWhitespaceRunRe, " ");
+  if (normalized.charCodeAt(0) === 32) {
+    normalized = normalized.slice(1);
+  }
+  if (normalized.length > 0 && normalized.charCodeAt(normalized.length - 1) === 32) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized;
+}
+var sharedWordSegmenter = null;
+var segmenterLocale;
+function getSharedWordSegmenter() {
+  if (sharedWordSegmenter === null) {
+    sharedWordSegmenter = new Intl.Segmenter(segmenterLocale, { granularity: "word" });
+  }
+  return sharedWordSegmenter;
+}
+function clearAnalysisCaches() {
+  sharedWordSegmenter = null;
+}
+function setAnalysisLocale(locale) {
+  const nextLocale = locale && locale.length > 0 ? locale : undefined;
+  if (segmenterLocale === nextLocale)
+    return;
+  segmenterLocale = nextLocale;
+  sharedWordSegmenter = null;
+}
+var arabicScriptRe = /\p{Script=Arabic}/u;
+var combiningMarkRe = /\p{M}/u;
+var decimalDigitRe = /\p{Nd}/u;
+function containsArabicScript(text) {
+  return arabicScriptRe.test(text);
+}
+function isCJK(s) {
+  for (const ch of s) {
+    const c = ch.codePointAt(0);
+    if (c >= 19968 && c <= 40959 || c >= 13312 && c <= 19903 || c >= 131072 && c <= 173791 || c >= 173824 && c <= 177983 || c >= 177984 && c <= 178207 || c >= 178208 && c <= 183983 || c >= 183984 && c <= 191471 || c >= 196608 && c <= 201551 || c >= 63744 && c <= 64255 || c >= 194560 && c <= 195103 || c >= 12288 && c <= 12351 || c >= 12352 && c <= 12447 || c >= 12448 && c <= 12543 || c >= 44032 && c <= 55215 || c >= 65280 && c <= 65519) {
+      return true;
+    }
+  }
+  return false;
+}
+var kinsokuStart = new Set([
+  "，",
+  "．",
+  "！",
+  "：",
+  "；",
+  "？",
+  "、",
+  "。",
+  "・",
+  "）",
+  "〕",
+  "〉",
+  "》",
+  "」",
+  "』",
+  "】",
+  "〗",
+  "〙",
+  "〛",
+  "ー",
+  "々",
+  "〻",
+  "ゝ",
+  "ゞ",
+  "ヽ",
+  "ヾ"
+]);
+var kinsokuEnd = new Set([
+  '"',
+  "(",
+  "[",
+  "{",
+  "“",
+  "‘",
+  "«",
+  "‹",
+  "（",
+  "〔",
+  "〈",
+  "《",
+  "「",
+  "『",
+  "【",
+  "〖",
+  "〘",
+  "〚"
+]);
+var forwardStickyGlue = new Set([
+  "'",
+  "’"
+]);
+var leftStickyPunctuation = new Set([
+  ".",
+  ",",
+  "!",
+  "?",
+  ":",
+  ";",
+  "،",
+  "؛",
+  "؟",
+  "।",
+  "॥",
+  "၊",
+  "။",
+  "၌",
+  "၍",
+  "၏",
+  ")",
+  "]",
+  "}",
+  "%",
+  '"',
+  "”",
+  "’",
+  "»",
+  "›",
+  "…"
+]);
+var arabicNoSpaceTrailingPunctuation = new Set([
+  ":",
+  ".",
+  "،",
+  "؛"
+]);
+var myanmarMedialGlue = new Set([
+  "၏"
+]);
+var closingQuoteChars = new Set([
+  "”",
+  "’",
+  "»",
+  "›",
+  "」",
+  "』",
+  "】",
+  "》",
+  "〉",
+  "〕",
+  "）"
+]);
+function isLeftStickyPunctuationSegment(segment) {
+  if (isEscapedQuoteClusterSegment(segment))
+    return true;
+  let sawPunctuation = false;
+  for (const ch of segment) {
+    if (leftStickyPunctuation.has(ch)) {
+      sawPunctuation = true;
+      continue;
+    }
+    if (sawPunctuation && combiningMarkRe.test(ch))
+      continue;
+    return false;
+  }
+  return sawPunctuation;
+}
+function isCJKLineStartProhibitedSegment(segment) {
+  for (const ch of segment) {
+    if (!kinsokuStart.has(ch) && !leftStickyPunctuation.has(ch))
+      return false;
+  }
+  return segment.length > 0;
+}
+function isForwardStickyClusterSegment(segment) {
+  if (isEscapedQuoteClusterSegment(segment))
+    return true;
+  for (const ch of segment) {
+    if (!kinsokuEnd.has(ch) && !forwardStickyGlue.has(ch) && !combiningMarkRe.test(ch))
+      return false;
+  }
+  return segment.length > 0;
+}
+function isEscapedQuoteClusterSegment(segment) {
+  let sawQuote = false;
+  for (const ch of segment) {
+    if (ch === "\\" || combiningMarkRe.test(ch))
+      continue;
+    if (kinsokuEnd.has(ch) || leftStickyPunctuation.has(ch) || forwardStickyGlue.has(ch)) {
+      sawQuote = true;
+      continue;
+    }
+    return false;
+  }
+  return sawQuote;
+}
+function splitTrailingForwardStickyCluster(text) {
+  const chars = Array.from(text);
+  let splitIndex = chars.length;
+  while (splitIndex > 0) {
+    const ch = chars[splitIndex - 1];
+    if (combiningMarkRe.test(ch)) {
+      splitIndex--;
+      continue;
+    }
+    if (kinsokuEnd.has(ch) || forwardStickyGlue.has(ch)) {
+      splitIndex--;
+      continue;
+    }
+    break;
+  }
+  if (splitIndex <= 0 || splitIndex === chars.length)
+    return null;
+  return {
+    head: chars.slice(0, splitIndex).join(""),
+    tail: chars.slice(splitIndex).join("")
+  };
+}
+function isRepeatedSingleCharRun(segment, ch) {
+  if (segment.length === 0)
+    return false;
+  for (const part of segment) {
+    if (part !== ch)
+      return false;
+  }
+  return true;
+}
+function endsWithArabicNoSpacePunctuation(segment) {
+  if (!containsArabicScript(segment) || segment.length === 0)
+    return false;
+  return arabicNoSpaceTrailingPunctuation.has(segment[segment.length - 1]);
+}
+function endsWithMyanmarMedialGlue(segment) {
+  if (segment.length === 0)
+    return false;
+  return myanmarMedialGlue.has(segment[segment.length - 1]);
+}
+function splitLeadingSpaceAndMarks(segment) {
+  if (segment.length < 2 || segment[0] !== " ")
+    return null;
+  const marks = segment.slice(1);
+  if (/^\p{M}+$/u.test(marks)) {
+    return { space: " ", marks };
+  }
+  return null;
+}
+function endsWithClosingQuote(text) {
+  for (let i = text.length - 1;i >= 0; i--) {
+    const ch = text[i];
+    if (closingQuoteChars.has(ch))
+      return true;
+    if (!leftStickyPunctuation.has(ch))
+      return false;
+  }
+  return false;
+}
+function classifySegmentBreakChar(ch) {
+  if (ch === " ")
+    return "space";
+  if (ch === " " || ch === " " || ch === "⁠" || ch === "\uFEFF") {
+    return "glue";
+  }
+  if (ch === "​")
+    return "zero-width-break";
+  if (ch === "­")
+    return "soft-hyphen";
+  return "text";
+}
+function splitSegmentByBreakKind(segment, isWordLike, start) {
+  const pieces = [];
+  let currentKind = null;
+  let currentText = "";
+  let currentStart = start;
+  let currentWordLike = false;
+  let offset = 0;
+  for (const ch of segment) {
+    const kind = classifySegmentBreakChar(ch);
+    const wordLike = kind === "text" && isWordLike;
+    if (currentKind !== null && kind === currentKind && wordLike === currentWordLike) {
+      currentText += ch;
+      offset += ch.length;
+      continue;
+    }
+    if (currentKind !== null) {
+      pieces.push({
+        text: currentText,
+        isWordLike: currentWordLike,
+        kind: currentKind,
+        start: currentStart
+      });
+    }
+    currentKind = kind;
+    currentText = ch;
+    currentStart = start + offset;
+    currentWordLike = wordLike;
+    offset += ch.length;
+  }
+  if (currentKind !== null) {
+    pieces.push({
+      text: currentText,
+      isWordLike: currentWordLike,
+      kind: currentKind,
+      start: currentStart
+    });
+  }
+  return pieces;
+}
+var urlSchemeSegmentRe = /^[A-Za-z][A-Za-z0-9+.-]*:$/;
+function isUrlLikeRunStart(segmentation, index) {
+  const text = segmentation.texts[index];
+  if (text.startsWith("www."))
+    return true;
+  return urlSchemeSegmentRe.test(text) && index + 1 < segmentation.len && segmentation.kinds[index + 1] === "text" && segmentation.texts[index + 1] === "//";
+}
+function isUrlQueryBoundarySegment(text) {
+  return text.includes("?") && (text.includes("://") || text.startsWith("www."));
+}
+function mergeUrlLikeRuns(segmentation) {
+  const texts = segmentation.texts.slice();
+  const isWordLike = segmentation.isWordLike.slice();
+  const kinds = segmentation.kinds.slice();
+  const starts = segmentation.starts.slice();
+  for (let i = 0;i < segmentation.len; i++) {
+    if (kinds[i] !== "text" || !isUrlLikeRunStart(segmentation, i))
+      continue;
+    let j = i + 1;
+    while (j < segmentation.len && kinds[j] !== "space" && kinds[j] !== "zero-width-break") {
+      texts[i] += texts[j];
+      isWordLike[i] = true;
+      const endsQueryPrefix = texts[j].includes("?");
+      kinds[j] = "text";
+      texts[j] = "";
+      j++;
+      if (endsQueryPrefix)
+        break;
+    }
+  }
+  let compactLen = 0;
+  for (let read = 0;read < texts.length; read++) {
+    const text = texts[read];
+    if (text.length === 0)
+      continue;
+    if (compactLen !== read) {
+      texts[compactLen] = text;
+      isWordLike[compactLen] = isWordLike[read];
+      kinds[compactLen] = kinds[read];
+      starts[compactLen] = starts[read];
+    }
+    compactLen++;
+  }
+  texts.length = compactLen;
+  isWordLike.length = compactLen;
+  kinds.length = compactLen;
+  starts.length = compactLen;
+  return {
+    len: compactLen,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function mergeUrlQueryRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  for (let i = 0;i < segmentation.len; i++) {
+    const text = segmentation.texts[i];
+    texts.push(text);
+    isWordLike.push(segmentation.isWordLike[i]);
+    kinds.push(segmentation.kinds[i]);
+    starts.push(segmentation.starts[i]);
+    if (!isUrlQueryBoundarySegment(text))
+      continue;
+    const nextIndex = i + 1;
+    if (nextIndex >= segmentation.len || segmentation.kinds[nextIndex] === "space" || segmentation.kinds[nextIndex] === "zero-width-break") {
+      continue;
+    }
+    let queryText = "";
+    const queryStart = segmentation.starts[nextIndex];
+    let j = nextIndex;
+    while (j < segmentation.len && segmentation.kinds[j] !== "space" && segmentation.kinds[j] !== "zero-width-break") {
+      queryText += segmentation.texts[j];
+      j++;
+    }
+    if (queryText.length > 0) {
+      texts.push(queryText);
+      isWordLike.push(true);
+      kinds.push("text");
+      starts.push(queryStart);
+      i = j - 1;
+    }
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+var numericJoinerChars = new Set([
+  ":",
+  "-",
+  "/",
+  "×",
+  ",",
+  ".",
+  "+",
+  "–",
+  "—"
+]);
+function segmentContainsDecimalDigit(text) {
+  for (const ch of text) {
+    if (decimalDigitRe.test(ch))
+      return true;
+  }
+  return false;
+}
+function isNumericRunSegment(text) {
+  if (text.length === 0)
+    return false;
+  for (const ch of text) {
+    if (decimalDigitRe.test(ch) || numericJoinerChars.has(ch))
+      continue;
+    return false;
+  }
+  return true;
+}
+function mergeNumericRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  for (let i = 0;i < segmentation.len; i++) {
+    const text = segmentation.texts[i];
+    const kind = segmentation.kinds[i];
+    if (kind === "text" && isNumericRunSegment(text) && segmentContainsDecimalDigit(text)) {
+      let mergedText = text;
+      let j = i + 1;
+      while (j < segmentation.len && segmentation.kinds[j] === "text" && isNumericRunSegment(segmentation.texts[j])) {
+        mergedText += segmentation.texts[j];
+        j++;
+      }
+      texts.push(mergedText);
+      isWordLike.push(true);
+      kinds.push("text");
+      starts.push(segmentation.starts[i]);
+      i = j - 1;
+      continue;
+    }
+    texts.push(text);
+    isWordLike.push(segmentation.isWordLike[i]);
+    kinds.push(kind);
+    starts.push(segmentation.starts[i]);
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function splitHyphenatedNumericRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  for (let i = 0;i < segmentation.len; i++) {
+    const text = segmentation.texts[i];
+    if (segmentation.kinds[i] === "text" && text.includes("-")) {
+      const parts = text.split("-");
+      let shouldSplit = parts.length > 1;
+      for (let j = 0;j < parts.length; j++) {
+        const part = parts[j];
+        if (!shouldSplit)
+          break;
+        if (part.length === 0 || !segmentContainsDecimalDigit(part) || !isNumericRunSegment(part)) {
+          shouldSplit = false;
+        }
+      }
+      if (shouldSplit) {
+        let offset = 0;
+        for (let j = 0;j < parts.length; j++) {
+          const part = parts[j];
+          const splitText = j < parts.length - 1 ? `${part}-` : part;
+          texts.push(splitText);
+          isWordLike.push(true);
+          kinds.push("text");
+          starts.push(segmentation.starts[i] + offset);
+          offset += splitText.length;
+        }
+        continue;
+      }
+    }
+    texts.push(text);
+    isWordLike.push(segmentation.isWordLike[i]);
+    kinds.push(segmentation.kinds[i]);
+    starts.push(segmentation.starts[i]);
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function mergeGlueConnectedTextRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  let read = 0;
+  while (read < segmentation.len) {
+    let text = segmentation.texts[read];
+    let wordLike = segmentation.isWordLike[read];
+    let kind = segmentation.kinds[read];
+    let start = segmentation.starts[read];
+    if (kind === "glue") {
+      let glueText = text;
+      const glueStart = start;
+      read++;
+      while (read < segmentation.len && segmentation.kinds[read] === "glue") {
+        glueText += segmentation.texts[read];
+        read++;
+      }
+      if (read < segmentation.len && segmentation.kinds[read] === "text") {
+        text = glueText + segmentation.texts[read];
+        wordLike = segmentation.isWordLike[read];
+        kind = "text";
+        start = glueStart;
+        read++;
+      } else {
+        texts.push(glueText);
+        isWordLike.push(false);
+        kinds.push("glue");
+        starts.push(glueStart);
+        continue;
+      }
+    } else {
+      read++;
+    }
+    if (kind === "text") {
+      while (read < segmentation.len && segmentation.kinds[read] === "glue") {
+        let glueText = "";
+        while (read < segmentation.len && segmentation.kinds[read] === "glue") {
+          glueText += segmentation.texts[read];
+          read++;
+        }
+        if (read < segmentation.len && segmentation.kinds[read] === "text") {
+          text += glueText + segmentation.texts[read];
+          wordLike = wordLike || segmentation.isWordLike[read];
+          read++;
+          continue;
+        }
+        text += glueText;
+      }
+    }
+    texts.push(text);
+    isWordLike.push(wordLike);
+    kinds.push(kind);
+    starts.push(start);
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function carryTrailingForwardStickyAcrossCJKBoundary(segmentation) {
+  const texts = segmentation.texts.slice();
+  const isWordLike = segmentation.isWordLike.slice();
+  const kinds = segmentation.kinds.slice();
+  const starts = segmentation.starts.slice();
+  for (let i = 0;i < texts.length - 1; i++) {
+    if (kinds[i] !== "text" || kinds[i + 1] !== "text")
+      continue;
+    if (!isCJK(texts[i]) || !isCJK(texts[i + 1]))
+      continue;
+    const split = splitTrailingForwardStickyCluster(texts[i]);
+    if (split === null)
+      continue;
+    texts[i] = split.head;
+    texts[i + 1] = split.tail + texts[i + 1];
+    starts[i + 1] = starts[i] + split.head.length;
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function buildMergedSegmentation(normalized, profile) {
+  const wordSegmenter = getSharedWordSegmenter();
+  let mergedLen = 0;
+  const mergedTexts = [];
+  const mergedWordLike = [];
+  const mergedKinds = [];
+  const mergedStarts = [];
+  for (const s of wordSegmenter.segment(normalized)) {
+    for (const piece of splitSegmentByBreakKind(s.segment, s.isWordLike ?? false, s.index)) {
+      const isText = piece.kind === "text";
+      if (profile.carryCJKAfterClosingQuote && isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && isCJK(piece.text) && isCJK(mergedTexts[mergedLen - 1]) && endsWithClosingQuote(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = mergedWordLike[mergedLen - 1] || piece.isWordLike;
+      } else if (isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && isCJKLineStartProhibitedSegment(piece.text) && isCJK(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = mergedWordLike[mergedLen - 1] || piece.isWordLike;
+      } else if (isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && endsWithMyanmarMedialGlue(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = mergedWordLike[mergedLen - 1] || piece.isWordLike;
+      } else if (isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && piece.isWordLike && containsArabicScript(piece.text) && endsWithArabicNoSpacePunctuation(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = true;
+      } else if (isText && !piece.isWordLike && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && piece.text.length === 1 && piece.text !== "-" && piece.text !== "—" && isRepeatedSingleCharRun(mergedTexts[mergedLen - 1], piece.text)) {
+        mergedTexts[mergedLen - 1] += piece.text;
+      } else if (isText && !piece.isWordLike && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && (isLeftStickyPunctuationSegment(piece.text) || piece.text === "-" && mergedWordLike[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+      } else {
+        mergedTexts[mergedLen] = piece.text;
+        mergedWordLike[mergedLen] = piece.isWordLike;
+        mergedKinds[mergedLen] = piece.kind;
+        mergedStarts[mergedLen] = piece.start;
+        mergedLen++;
+      }
+    }
+  }
+  for (let i = 1;i < mergedLen; i++) {
+    if (mergedKinds[i] === "text" && !mergedWordLike[i] && isEscapedQuoteClusterSegment(mergedTexts[i]) && mergedKinds[i - 1] === "text") {
+      mergedTexts[i - 1] += mergedTexts[i];
+      mergedWordLike[i - 1] = mergedWordLike[i - 1] || mergedWordLike[i];
+      mergedTexts[i] = "";
+    }
+  }
+  for (let i = mergedLen - 2;i >= 0; i--) {
+    if (mergedKinds[i] === "text" && !mergedWordLike[i] && isForwardStickyClusterSegment(mergedTexts[i])) {
+      let j = i + 1;
+      while (j < mergedLen && mergedTexts[j] === "")
+        j++;
+      if (j < mergedLen && mergedKinds[j] === "text") {
+        mergedTexts[j] = mergedTexts[i] + mergedTexts[j];
+        mergedStarts[j] = mergedStarts[i];
+        mergedTexts[i] = "";
+      }
+    }
+  }
+  let compactLen = 0;
+  for (let read = 0;read < mergedLen; read++) {
+    const text = mergedTexts[read];
+    if (text.length === 0)
+      continue;
+    if (compactLen !== read) {
+      mergedTexts[compactLen] = text;
+      mergedWordLike[compactLen] = mergedWordLike[read];
+      mergedKinds[compactLen] = mergedKinds[read];
+      mergedStarts[compactLen] = mergedStarts[read];
+    }
+    compactLen++;
+  }
+  mergedTexts.length = compactLen;
+  mergedWordLike.length = compactLen;
+  mergedKinds.length = compactLen;
+  mergedStarts.length = compactLen;
+  const compacted = mergeGlueConnectedTextRuns({
+    len: compactLen,
+    texts: mergedTexts,
+    isWordLike: mergedWordLike,
+    kinds: mergedKinds,
+    starts: mergedStarts
+  });
+  const withMergedUrls = carryTrailingForwardStickyAcrossCJKBoundary(splitHyphenatedNumericRuns(mergeNumericRuns(mergeUrlQueryRuns(mergeUrlLikeRuns(compacted)))));
+  for (let i = 0;i < withMergedUrls.len - 1; i++) {
+    const split = splitLeadingSpaceAndMarks(withMergedUrls.texts[i]);
+    if (split === null)
+      continue;
+    if (withMergedUrls.kinds[i] !== "space" || withMergedUrls.kinds[i + 1] !== "text" || !containsArabicScript(withMergedUrls.texts[i + 1])) {
+      continue;
+    }
+    withMergedUrls.texts[i] = split.space;
+    withMergedUrls.isWordLike[i] = false;
+    withMergedUrls.kinds[i] = "space";
+    withMergedUrls.texts[i + 1] = split.marks + withMergedUrls.texts[i + 1];
+    withMergedUrls.starts[i + 1] = withMergedUrls.starts[i] + split.space.length;
+  }
+  return withMergedUrls;
+}
+function analyzeText(text, profile) {
+  const normalized = normalizeWhitespaceNormal(text);
+  if (normalized.length === 0) {
+    return {
+      normalized,
+      len: 0,
+      texts: [],
+      isWordLike: [],
+      kinds: [],
+      starts: []
+    };
+  }
+  return { normalized, ...buildMergedSegmentation(normalized, profile) };
+}
+
+// src/measurement.ts
+var measureContext = null;
+var segmentMetricCaches = new Map;
+var cachedEngineProfile = null;
+var emojiPresentationRe = /\p{Emoji_Presentation}/u;
+var maybeEmojiRe = /[\p{Emoji_Presentation}\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3]/u;
+var sharedGraphemeSegmenter = null;
+var emojiCorrectionCache = new Map;
+function getMeasureContext() {
+  if (measureContext !== null)
+    return measureContext;
+  if (typeof OffscreenCanvas !== "undefined") {
+    measureContext = new OffscreenCanvas(1, 1).getContext("2d");
+    return measureContext;
+  }
+  if (typeof document !== "undefined") {
+    measureContext = document.createElement("canvas").getContext("2d");
+    return measureContext;
+  }
+  throw new Error("Text measurement requires OffscreenCanvas or a DOM canvas context.");
+}
+function getSegmentMetricCache(font) {
+  let cache = segmentMetricCaches.get(font);
+  if (!cache) {
+    cache = new Map;
+    segmentMetricCaches.set(font, cache);
+  }
+  return cache;
+}
+function getSegmentMetrics(seg, cache) {
+  let metrics = cache.get(seg);
+  if (metrics === undefined) {
+    const ctx = getMeasureContext();
+    metrics = {
+      width: ctx.measureText(seg).width,
+      containsCJK: isCJK(seg)
+    };
+    cache.set(seg, metrics);
+  }
+  return metrics;
+}
+function getEngineProfile() {
+  if (cachedEngineProfile !== null)
+    return cachedEngineProfile;
+  if (typeof navigator === "undefined") {
+    cachedEngineProfile = {
+      lineFitEpsilon: 0.005,
+      carryCJKAfterClosingQuote: false
+    };
+    return cachedEngineProfile;
+  }
+  const ua = navigator.userAgent;
+  const vendor = navigator.vendor;
+  const isSafari = vendor === "Apple Computer, Inc." && ua.includes("Safari/") && !ua.includes("Chrome/") && !ua.includes("Chromium/") && !ua.includes("CriOS/") && !ua.includes("FxiOS/") && !ua.includes("EdgiOS/");
+  const isChromium = ua.includes("Chrome/") || ua.includes("Chromium/") || ua.includes("CriOS/") || ua.includes("Edg/");
+  cachedEngineProfile = {
+    lineFitEpsilon: isSafari ? 1 / 64 : 0.005,
+    carryCJKAfterClosingQuote: isChromium
+  };
+  return cachedEngineProfile;
+}
+function parseFontSize(font) {
+  const m = font.match(/(\d+(?:\.\d+)?)\s*px/);
+  return m ? parseFloat(m[1]) : 16;
+}
+function getSharedGraphemeSegmenter() {
+  if (sharedGraphemeSegmenter === null) {
+    sharedGraphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  }
+  return sharedGraphemeSegmenter;
+}
+function isEmojiGrapheme(g) {
+  return emojiPresentationRe.test(g) || g.includes("️");
+}
+function textMayContainEmoji(text) {
+  return maybeEmojiRe.test(text);
+}
+function getEmojiCorrection(font, fontSize) {
+  let correction = emojiCorrectionCache.get(font);
+  if (correction !== undefined)
+    return correction;
+  const ctx = getMeasureContext();
+  ctx.font = font;
+  const canvasW = ctx.measureText("\uD83D\uDE00").width;
+  correction = 0;
+  if (canvasW > fontSize + 0.5 && typeof document !== "undefined" && document.body !== null) {
+    const span = document.createElement("span");
+    span.style.font = font;
+    span.style.display = "inline-block";
+    span.style.visibility = "hidden";
+    span.style.position = "absolute";
+    span.textContent = "\uD83D\uDE00";
+    document.body.appendChild(span);
+    const domW = span.getBoundingClientRect().width;
+    document.body.removeChild(span);
+    if (canvasW - domW > 0.5) {
+      correction = canvasW - domW;
+    }
+  }
+  emojiCorrectionCache.set(font, correction);
+  return correction;
+}
+function countEmojiGraphemes(text) {
+  let count = 0;
+  const graphemeSegmenter = getSharedGraphemeSegmenter();
+  for (const g of graphemeSegmenter.segment(text)) {
+    if (isEmojiGrapheme(g.segment))
+      count++;
+  }
+  return count;
+}
+function getEmojiCount(seg, metrics) {
+  if (metrics.emojiCount === undefined) {
+    metrics.emojiCount = countEmojiGraphemes(seg);
+  }
+  return metrics.emojiCount;
+}
+function getCorrectedSegmentWidth(seg, metrics, emojiCorrection) {
+  if (emojiCorrection === 0)
+    return metrics.width;
+  return metrics.width - getEmojiCount(seg, metrics) * emojiCorrection;
+}
+function getSegmentGraphemeWidths(seg, metrics, cache, emojiCorrection) {
+  if (metrics.graphemeWidths !== undefined)
+    return metrics.graphemeWidths;
+  const widths = [];
+  const graphemeSegmenter = getSharedGraphemeSegmenter();
+  for (const gs of graphemeSegmenter.segment(seg)) {
+    const graphemeMetrics = getSegmentMetrics(gs.segment, cache);
+    widths.push(getCorrectedSegmentWidth(gs.segment, graphemeMetrics, emojiCorrection));
+  }
+  metrics.graphemeWidths = widths.length > 1 ? widths : null;
+  return metrics.graphemeWidths;
+}
+function getFontMeasurementState(font, needsEmojiCorrection) {
+  const ctx = getMeasureContext();
+  ctx.font = font;
+  const cache = getSegmentMetricCache(font);
+  const fontSize = parseFontSize(font);
+  const emojiCorrection = needsEmojiCorrection ? getEmojiCorrection(font, fontSize) : 0;
+  return { cache, fontSize, emojiCorrection };
+}
+function clearMeasurementCaches() {
+  segmentMetricCaches.clear();
+  emojiCorrectionCache.clear();
+  sharedGraphemeSegmenter = null;
+}
+
+// src/line-break.ts
+function isCollapsibleSpaceKind(kind) {
+  return kind === "space";
+}
+function fitSoftHyphenBreak(graphemeWidths, initialWidth, maxWidth, lineFitEpsilon, discretionaryHyphenWidth) {
+  let fitCount = 0;
+  let fittedWidth = initialWidth;
+  while (fitCount < graphemeWidths.length) {
+    const nextWidth = fittedWidth + graphemeWidths[fitCount];
+    const nextLineWidth = fitCount + 1 < graphemeWidths.length ? nextWidth + discretionaryHyphenWidth : nextWidth;
+    if (nextLineWidth > maxWidth + lineFitEpsilon)
+      break;
+    fittedWidth = nextWidth;
+    fitCount++;
+  }
+  return { fitCount, fittedWidth };
+}
+function normalizeLineStart(prepared, start) {
+  let segmentIndex = start.segmentIndex;
+  const graphemeIndex = start.graphemeIndex;
+  if (segmentIndex >= prepared.widths.length)
+    return null;
+  if (graphemeIndex > 0)
+    return start;
+  while (segmentIndex < prepared.widths.length) {
+    const kind = prepared.kinds[segmentIndex];
+    if (kind !== "space" && kind !== "zero-width-break" && kind !== "soft-hyphen") {
+      break;
+    }
+    segmentIndex++;
+  }
+  if (segmentIndex >= prepared.widths.length)
+    return null;
+  return { segmentIndex, graphemeIndex: 0 };
+}
+function countPreparedLines(prepared, maxWidth) {
+  const { widths, kinds, breakableWidths } = prepared;
+  if (widths.length === 0)
+    return 0;
+  const lineFitEpsilon = getEngineProfile().lineFitEpsilon;
+  if (kinds.includes("soft-hyphen")) {
+    return walkPreparedLines(prepared, maxWidth);
+  }
+  let lineCount = 0;
+  let lineW = 0;
+  let hasContent = false;
+  function placeOnFreshLine(segmentIndex) {
+    const w = widths[segmentIndex];
+    if (w > maxWidth && breakableWidths[segmentIndex] !== null) {
+      const gWidths = breakableWidths[segmentIndex];
+      lineW = 0;
+      for (let g = 0;g < gWidths.length; g++) {
+        const gw = gWidths[g];
+        if (lineW > 0 && lineW + gw > maxWidth + lineFitEpsilon) {
+          lineCount++;
+          lineW = gw;
+        } else {
+          if (lineW === 0)
+            lineCount++;
+          lineW += gw;
+        }
+      }
+    } else {
+      lineW = w;
+      lineCount++;
+    }
+    hasContent = true;
+  }
+  for (let i = 0;i < widths.length; i++) {
+    const w = widths[i];
+    const kind = kinds[i];
+    if (!hasContent) {
+      placeOnFreshLine(i);
+      continue;
+    }
+    const newW = lineW + w;
+    if (newW > maxWidth + lineFitEpsilon) {
+      if (isCollapsibleSpaceKind(kind)) {
+        continue;
+      }
+      lineW = 0;
+      hasContent = false;
+      placeOnFreshLine(i);
+    } else {
+      lineW = newW;
+    }
+  }
+  if (!hasContent) {
+    lineCount++;
+  }
+  return lineCount;
+}
+function walkPreparedLines(prepared, maxWidth, onLine) {
+  const { widths, kinds, breakableWidths, discretionaryHyphenWidth } = prepared;
+  if (widths.length === 0)
+    return 0;
+  const lineFitEpsilon = getEngineProfile().lineFitEpsilon;
+  let lineCount = 0;
+  let lineW = 0;
+  let hasContent = false;
+  let lineStartSegmentIndex = 0;
+  let lineStartGraphemeIndex = 0;
+  let lineEndSegmentIndex = 0;
+  let lineEndGraphemeIndex = 0;
+  let pendingSoftBreakSegmentIndex = -1;
+  let pendingSoftBreakWidth = 0;
+  function clearPendingSoftBreak() {
+    pendingSoftBreakSegmentIndex = -1;
+    pendingSoftBreakWidth = 0;
+  }
+  function emitCurrentLine(endSegmentIndex = lineEndSegmentIndex, endGraphemeIndex = lineEndGraphemeIndex, width = lineW) {
+    lineCount++;
+    onLine?.({
+      startSegmentIndex: lineStartSegmentIndex,
+      startGraphemeIndex: lineStartGraphemeIndex,
+      endSegmentIndex,
+      endGraphemeIndex,
+      width
+    });
+    lineW = 0;
+    hasContent = false;
+    clearPendingSoftBreak();
+  }
+  function startLineAtSegment(segmentIndex, width) {
+    hasContent = true;
+    lineStartSegmentIndex = segmentIndex;
+    lineStartGraphemeIndex = 0;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+    lineW = width;
+  }
+  function startLineAtGrapheme(segmentIndex, graphemeIndex, width) {
+    hasContent = true;
+    lineStartSegmentIndex = segmentIndex;
+    lineStartGraphemeIndex = graphemeIndex;
+    lineEndSegmentIndex = segmentIndex;
+    lineEndGraphemeIndex = graphemeIndex + 1;
+    lineW = width;
+  }
+  function appendWholeSegment(segmentIndex, width) {
+    if (!hasContent) {
+      startLineAtSegment(segmentIndex, width);
+      return;
+    }
+    lineW += width;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+  }
+  function appendBreakableSegment(segmentIndex) {
+    appendBreakableSegmentFrom(segmentIndex, 0);
+  }
+  function appendBreakableSegmentFrom(segmentIndex, startGraphemeIndex) {
+    const gWidths = breakableWidths[segmentIndex];
+    for (let g = startGraphemeIndex;g < gWidths.length; g++) {
+      const gw = gWidths[g];
+      if (!hasContent) {
+        startLineAtGrapheme(segmentIndex, g, gw);
+        continue;
+      }
+      if (lineW + gw > maxWidth + lineFitEpsilon) {
+        emitCurrentLine();
+        startLineAtGrapheme(segmentIndex, g, gw);
+      } else {
+        lineW += gw;
+        lineEndSegmentIndex = segmentIndex;
+        lineEndGraphemeIndex = g + 1;
+      }
+    }
+    if (hasContent && lineEndSegmentIndex === segmentIndex && lineEndGraphemeIndex === gWidths.length) {
+      lineEndSegmentIndex = segmentIndex + 1;
+      lineEndGraphemeIndex = 0;
+    }
+  }
+  function continueSoftHyphenBreakableSegment(segmentIndex) {
+    const gWidths = breakableWidths[segmentIndex];
+    if (gWidths === null)
+      return false;
+    const { fitCount, fittedWidth } = fitSoftHyphenBreak(gWidths, lineW, maxWidth, lineFitEpsilon, discretionaryHyphenWidth);
+    if (fitCount === 0)
+      return false;
+    lineW = fittedWidth;
+    lineEndSegmentIndex = segmentIndex;
+    lineEndGraphemeIndex = fitCount;
+    clearPendingSoftBreak();
+    if (fitCount === gWidths.length) {
+      lineEndSegmentIndex = segmentIndex + 1;
+      lineEndGraphemeIndex = 0;
+      return true;
+    }
+    emitCurrentLine(segmentIndex, fitCount, fittedWidth + discretionaryHyphenWidth);
+    appendBreakableSegmentFrom(segmentIndex, fitCount);
+    return true;
+  }
+  for (let i = 0;i < widths.length; i++) {
+    const w = widths[i];
+    const kind = kinds[i];
+    if (kind === "soft-hyphen") {
+      if (hasContent) {
+        lineEndSegmentIndex = i + 1;
+        lineEndGraphemeIndex = 0;
+        pendingSoftBreakSegmentIndex = i + 1;
+        pendingSoftBreakWidth = lineW + discretionaryHyphenWidth;
+      }
+      continue;
+    }
+    if (!hasContent) {
+      if (w > maxWidth && breakableWidths[i] !== null) {
+        appendBreakableSegment(i);
+      } else {
+        startLineAtSegment(i, w);
+      }
+      if (kind === "space" || kind === "zero-width-break") {
+        clearPendingSoftBreak();
+      }
+      continue;
+    }
+    const newW = lineW + w;
+    if (newW > maxWidth + lineFitEpsilon) {
+      if (isCollapsibleSpaceKind(kind)) {
+        clearPendingSoftBreak();
+        continue;
+      }
+      if (pendingSoftBreakSegmentIndex >= 0 && continueSoftHyphenBreakableSegment(i)) {
+        continue;
+      }
+      if (pendingSoftBreakSegmentIndex >= 0 && pendingSoftBreakWidth <= maxWidth + lineFitEpsilon) {
+        emitCurrentLine(pendingSoftBreakSegmentIndex, 0, pendingSoftBreakWidth);
+        if (w > maxWidth && breakableWidths[i] !== null) {
+          appendBreakableSegment(i);
+        } else {
+          startLineAtSegment(i, w);
+        }
+        if (kind === "space" || kind === "zero-width-break") {
+          clearPendingSoftBreak();
+        }
+        continue;
+      }
+      if (w > maxWidth && breakableWidths[i] !== null) {
+        emitCurrentLine();
+        appendBreakableSegment(i);
+      } else {
+        emitCurrentLine();
+        startLineAtSegment(i, w);
+      }
+    } else {
+      appendWholeSegment(i, w);
+      if (kind === "space" || kind === "zero-width-break") {
+        clearPendingSoftBreak();
+      }
+    }
+  }
+  if (hasContent) {
+    emitCurrentLine();
+  }
+  return lineCount;
+}
+function layoutNextLineRange(prepared, start, maxWidth) {
+  const normalizedStart = normalizeLineStart(prepared, start);
+  if (normalizedStart === null)
+    return null;
+  const { widths, kinds, breakableWidths, discretionaryHyphenWidth } = prepared;
+  const lineFitEpsilon = getEngineProfile().lineFitEpsilon;
+  let lineW = 0;
+  let hasContent = false;
+  const lineStartSegmentIndex = normalizedStart.segmentIndex;
+  const lineStartGraphemeIndex = normalizedStart.graphemeIndex;
+  let lineEndSegmentIndex = lineStartSegmentIndex;
+  let lineEndGraphemeIndex = lineStartGraphemeIndex;
+  let pendingSoftBreakSegmentIndex = -1;
+  let pendingSoftBreakWidth = 0;
+  function clearPendingSoftBreak() {
+    pendingSoftBreakSegmentIndex = -1;
+    pendingSoftBreakWidth = 0;
+  }
+  function finishLine(endSegmentIndex = lineEndSegmentIndex, endGraphemeIndex = lineEndGraphemeIndex, width = lineW) {
+    if (!hasContent)
+      return null;
+    return {
+      startSegmentIndex: lineStartSegmentIndex,
+      startGraphemeIndex: lineStartGraphemeIndex,
+      endSegmentIndex,
+      endGraphemeIndex,
+      width
+    };
+  }
+  function startLineAtSegment(segmentIndex, width) {
+    hasContent = true;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+    lineW = width;
+  }
+  function startLineAtGrapheme(segmentIndex, graphemeIndex, width) {
+    hasContent = true;
+    lineEndSegmentIndex = segmentIndex;
+    lineEndGraphemeIndex = graphemeIndex + 1;
+    lineW = width;
+  }
+  function appendWholeSegment(segmentIndex, width) {
+    if (!hasContent) {
+      startLineAtSegment(segmentIndex, width);
+      return;
+    }
+    lineW += width;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+  }
+  function appendBreakableSegmentFrom(segmentIndex, startGraphemeIndex) {
+    const gWidths = breakableWidths[segmentIndex];
+    for (let g = startGraphemeIndex;g < gWidths.length; g++) {
+      const gw = gWidths[g];
+      if (!hasContent) {
+        startLineAtGrapheme(segmentIndex, g, gw);
+        continue;
+      }
+      if (lineW + gw > maxWidth + lineFitEpsilon) {
+        return finishLine();
+      }
+      lineW += gw;
+      lineEndSegmentIndex = segmentIndex;
+      lineEndGraphemeIndex = g + 1;
+    }
+    if (hasContent && lineEndSegmentIndex === segmentIndex && lineEndGraphemeIndex === gWidths.length) {
+      lineEndSegmentIndex = segmentIndex + 1;
+      lineEndGraphemeIndex = 0;
+    }
+    return null;
+  }
+  function maybeFinishAtSoftHyphen(segmentIndex) {
+    if (pendingSoftBreakSegmentIndex < 0)
+      return null;
+    const gWidths = breakableWidths[segmentIndex] ?? null;
+    if (gWidths !== null) {
+      const { fitCount, fittedWidth } = fitSoftHyphenBreak(gWidths, lineW, maxWidth, lineFitEpsilon, discretionaryHyphenWidth);
+      if (fitCount === gWidths.length) {
+        lineW = fittedWidth;
+        lineEndSegmentIndex = segmentIndex + 1;
+        lineEndGraphemeIndex = 0;
+        clearPendingSoftBreak();
+        return null;
+      }
+      if (fitCount > 0) {
+        return finishLine(segmentIndex, fitCount, fittedWidth + discretionaryHyphenWidth);
+      }
+    }
+    if (pendingSoftBreakWidth <= maxWidth + lineFitEpsilon) {
+      return finishLine(pendingSoftBreakSegmentIndex, 0, pendingSoftBreakWidth);
+    }
+    return null;
+  }
+  for (let i = normalizedStart.segmentIndex;i < widths.length; i++) {
+    const w = widths[i];
+    const kind = kinds[i];
+    const startGraphemeIndex = i === normalizedStart.segmentIndex ? normalizedStart.graphemeIndex : 0;
+    if (kind === "soft-hyphen" && startGraphemeIndex === 0) {
+      if (hasContent) {
+        lineEndSegmentIndex = i + 1;
+        lineEndGraphemeIndex = 0;
+        pendingSoftBreakSegmentIndex = i + 1;
+        pendingSoftBreakWidth = lineW + discretionaryHyphenWidth;
+      }
+      continue;
+    }
+    if (!hasContent) {
+      if (startGraphemeIndex > 0) {
+        const line = appendBreakableSegmentFrom(i, startGraphemeIndex);
+        if (line !== null)
+          return line;
+      } else if (w > maxWidth && breakableWidths[i] !== null) {
+        const line = appendBreakableSegmentFrom(i, 0);
+        if (line !== null)
+          return line;
+      } else {
+        startLineAtSegment(i, w);
+      }
+      if (kind === "space" || kind === "zero-width-break") {
+        clearPendingSoftBreak();
+      }
+      continue;
+    }
+    const newW = lineW + w;
+    if (newW > maxWidth + lineFitEpsilon) {
+      if (isCollapsibleSpaceKind(kind)) {
+        clearPendingSoftBreak();
+        continue;
+      }
+      const softBreakLine = maybeFinishAtSoftHyphen(i);
+      if (softBreakLine !== null)
+        return softBreakLine;
+      return finishLine();
+    }
+    appendWholeSegment(i, w);
+    if (kind === "space" || kind === "zero-width-break") {
+      clearPendingSoftBreak();
+    }
+  }
+  return finishLine();
+}
+
+// src/layout.ts
+var sharedGraphemeSegmenter2 = null;
+var sharedLineTextCaches = new WeakMap;
+function getSharedGraphemeSegmenter2() {
+  if (sharedGraphemeSegmenter2 === null) {
+    sharedGraphemeSegmenter2 = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  }
+  return sharedGraphemeSegmenter2;
+}
+function createEmptyPrepared(includeSegments) {
+  if (includeSegments) {
+    return {
+      widths: [],
+      kinds: [],
+      segLevels: null,
+      breakableWidths: [],
+      discretionaryHyphenWidth: 0,
+      segments: []
+    };
+  }
+  return {
+    widths: [],
+    kinds: [],
+    segLevels: null,
+    breakableWidths: [],
+    discretionaryHyphenWidth: 0
+  };
+}
+function measureAnalysis(analysis, font, includeSegments) {
+  const graphemeSegmenter = getSharedGraphemeSegmenter2();
+  const engineProfile = getEngineProfile();
+  const { cache, emojiCorrection } = getFontMeasurementState(font, textMayContainEmoji(analysis.normalized));
+  const discretionaryHyphenWidth = getCorrectedSegmentWidth("-", getSegmentMetrics("-", cache), emojiCorrection);
+  if (analysis.len === 0)
+    return createEmptyPrepared(includeSegments);
+  const widths = [];
+  const kinds = [];
+  const segStarts = includeSegments ? [] : null;
+  const breakableWidths = [];
+  const segments = includeSegments ? [] : null;
+  function pushMeasuredSegment(text, width, kind, start, breakable) {
+    widths.push(width);
+    kinds.push(kind);
+    segStarts?.push(start);
+    breakableWidths.push(breakable);
+    if (segments !== null)
+      segments.push(text);
+  }
+  for (let mi = 0;mi < analysis.len; mi++) {
+    const segText = analysis.texts[mi];
+    const segWordLike = analysis.isWordLike[mi];
+    const segKind = analysis.kinds[mi];
+    const segStart = analysis.starts[mi];
+    if (segKind === "soft-hyphen") {
+      pushMeasuredSegment(segText, 0, segKind, segStart, null);
+      continue;
+    }
+    const segMetrics = getSegmentMetrics(segText, cache);
+    if (segKind === "text" && segMetrics.containsCJK) {
+      let unitText = "";
+      let unitStart = 0;
+      for (const gs of graphemeSegmenter.segment(segText)) {
+        const grapheme = gs.segment;
+        if (unitText.length === 0) {
+          unitText = grapheme;
+          unitStart = gs.index;
+          continue;
+        }
+        if (kinsokuEnd.has(unitText) || kinsokuStart.has(grapheme) || leftStickyPunctuation.has(grapheme) || engineProfile.carryCJKAfterClosingQuote && isCJK(grapheme) && endsWithClosingQuote(unitText)) {
+          unitText += grapheme;
+          continue;
+        }
+        const unitMetrics = getSegmentMetrics(unitText, cache);
+        const w2 = getCorrectedSegmentWidth(unitText, unitMetrics, emojiCorrection);
+        pushMeasuredSegment(unitText, w2, "text", segStart + unitStart, null);
+        unitText = grapheme;
+        unitStart = gs.index;
+      }
+      if (unitText.length > 0) {
+        const unitMetrics = getSegmentMetrics(unitText, cache);
+        const w2 = getCorrectedSegmentWidth(unitText, unitMetrics, emojiCorrection);
+        pushMeasuredSegment(unitText, w2, "text", segStart + unitStart, null);
+      }
+      continue;
+    }
+    const w = getCorrectedSegmentWidth(segText, segMetrics, emojiCorrection);
+    if (segWordLike && segText.length > 1) {
+      const graphemeWidths = getSegmentGraphemeWidths(segText, segMetrics, cache, emojiCorrection);
+      pushMeasuredSegment(segText, w, segKind, segStart, graphemeWidths);
+    } else {
+      pushMeasuredSegment(segText, w, segKind, segStart, null);
+    }
+  }
+  const segLevels = segStarts === null ? null : computeSegmentLevels(analysis.normalized, segStarts);
+  if (segments !== null) {
+    return { widths, kinds, segLevels, breakableWidths, discretionaryHyphenWidth, segments };
+  }
+  return { widths, kinds, segLevels, breakableWidths, discretionaryHyphenWidth };
+}
+function prepareInternal(text, font, includeSegments) {
+  const analysis = analyzeText(text, getEngineProfile());
+  return measureAnalysis(analysis, font, includeSegments);
+}
+function profilePrepare(text, font) {
+  const t0 = performance.now();
+  const analysis = analyzeText(text, getEngineProfile());
+  const t1 = performance.now();
+  const prepared = measureAnalysis(analysis, font, false);
+  const t2 = performance.now();
+  let breakableSegments = 0;
+  for (const widths of prepared.breakableWidths) {
+    if (widths !== null)
+      breakableSegments++;
+  }
+  return {
+    analysisMs: t1 - t0,
+    measureMs: t2 - t1,
+    totalMs: t2 - t0,
+    analysisSegments: analysis.len,
+    preparedSegments: prepared.widths.length,
+    breakableSegments
+  };
+}
+function prepare(text, font) {
+  return prepareInternal(text, font, false);
+}
+function prepareWithSegments(text, font) {
+  return prepareInternal(text, font, true);
+}
+function getInternalPrepared(prepared) {
+  return prepared;
+}
+function layout(prepared, maxWidth, lineHeight) {
+  const lineCount = countPreparedLines(getInternalPrepared(prepared), maxWidth);
+  return { lineCount, height: lineCount * lineHeight };
+}
+function getSegmentGraphemes(segmentIndex, segments, cache) {
+  let graphemes = cache.get(segmentIndex);
+  if (graphemes !== undefined)
+    return graphemes;
+  graphemes = [];
+  const graphemeSegmenter = getSharedGraphemeSegmenter2();
+  for (const gs of graphemeSegmenter.segment(segments[segmentIndex])) {
+    graphemes.push(gs.segment);
+  }
+  cache.set(segmentIndex, graphemes);
+  return graphemes;
+}
+function getLineTextCache(prepared) {
+  let cache = sharedLineTextCaches.get(prepared);
+  if (cache !== undefined)
+    return cache;
+  cache = new Map;
+  sharedLineTextCaches.set(prepared, cache);
+  return cache;
+}
+function lineHasDiscretionaryHyphen(kinds, startSegmentIndex, startGraphemeIndex, endSegmentIndex) {
+  return endSegmentIndex > 0 && kinds[endSegmentIndex - 1] === "soft-hyphen" && !(startSegmentIndex === endSegmentIndex && startGraphemeIndex > 0);
+}
+function buildLineTextFromRange(segments, kinds, cache, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex) {
+  let text = "";
+  const endsWithDiscretionaryHyphen = lineHasDiscretionaryHyphen(kinds, startSegmentIndex, startGraphemeIndex, endSegmentIndex);
+  for (let i = startSegmentIndex;i < endSegmentIndex; i++) {
+    if (kinds[i] === "soft-hyphen")
+      continue;
+    if (i === startSegmentIndex && startGraphemeIndex > 0) {
+      text += getSegmentGraphemes(i, segments, cache).slice(startGraphemeIndex).join("");
+    } else {
+      text += segments[i];
+    }
+  }
+  if (endGraphemeIndex > 0) {
+    if (endsWithDiscretionaryHyphen)
+      text += "-";
+    text += getSegmentGraphemes(endSegmentIndex, segments, cache).slice(startSegmentIndex === endSegmentIndex ? startGraphemeIndex : 0, endGraphemeIndex).join("");
+  } else if (endsWithDiscretionaryHyphen) {
+    text += "-";
+  }
+  return text;
+}
+function createLayoutLine(prepared, cache, width, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex) {
+  return {
+    text: buildLineTextFromRange(prepared.segments, prepared.kinds, cache, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex),
+    width,
+    start: {
+      segmentIndex: startSegmentIndex,
+      graphemeIndex: startGraphemeIndex
+    },
+    end: {
+      segmentIndex: endSegmentIndex,
+      graphemeIndex: endGraphemeIndex
+    }
+  };
+}
+function materializeLayoutLine(prepared, cache, line) {
+  return createLayoutLine(prepared, cache, line.width, line.startSegmentIndex, line.startGraphemeIndex, line.endSegmentIndex, line.endGraphemeIndex);
+}
+function toLayoutLineRange(line) {
+  return {
+    width: line.width,
+    start: {
+      segmentIndex: line.startSegmentIndex,
+      graphemeIndex: line.startGraphemeIndex
+    },
+    end: {
+      segmentIndex: line.endSegmentIndex,
+      graphemeIndex: line.endGraphemeIndex
+    }
+  };
+}
+function stepLineRange(prepared, start, maxWidth) {
+  const line = layoutNextLineRange(prepared, start, maxWidth);
+  if (line === null)
+    return null;
+  return toLayoutLineRange(line);
+}
+function materializeLine(prepared, line) {
+  return createLayoutLine(prepared, getLineTextCache(prepared), line.width, line.start.segmentIndex, line.start.graphemeIndex, line.end.segmentIndex, line.end.graphemeIndex);
+}
+function walkLineRanges(prepared, maxWidth, onLine) {
+  if (prepared.widths.length === 0)
+    return 0;
+  return walkPreparedLines(getInternalPrepared(prepared), maxWidth, (line) => {
+    onLine(toLayoutLineRange(line));
+  });
+}
+function layoutNextLine(prepared, start, maxWidth) {
+  const line = stepLineRange(prepared, start, maxWidth);
+  if (line === null)
+    return null;
+  return materializeLine(prepared, line);
+}
+function layoutWithLines(prepared, maxWidth, lineHeight) {
+  const lines = [];
+  if (prepared.widths.length === 0)
+    return { lineCount: 0, height: 0, lines };
+  const graphemeCache = getLineTextCache(prepared);
+  const lineCount = walkPreparedLines(getInternalPrepared(prepared), maxWidth, (line) => {
+    lines.push(materializeLayoutLine(prepared, graphemeCache, line));
+  });
+  return { lineCount, height: lineCount * lineHeight, lines };
+}
+function clearCache() {
+  clearAnalysisCaches();
+  sharedGraphemeSegmenter2 = null;
+  sharedLineTextCaches = new WeakMap;
+  clearMeasurementCaches();
+}
+function setLocale(locale) {
+  setAnalysisLocale(locale);
+  clearCache();
+}
+
+
+// ═══════════════════════════════════════
+// ② 内容
+// ═══════════════════════════════════════
+// 编辑本段的标题、作者与正文。独立图片用 image，内嵌图用 diagram。
+var TITLE = "DeepInfer 1201 的推理优化，如何验证线上收益？";
+var META = "Why.J · Engineering Notes · 2026-12-02 · Draft";
+var LEAD = "拿一条输入为 128K token（131,072 token）的 DeepSeek-V4.1-Flash 请求做验收。离线 Benchmark 可以先在本地准备 124K token 的前缀，只测剩下 4K token 的 Prefill，再单独测 Decode。把请求放到真正的 P/D 服务里，还要把 KV 交给另一个实例。两条路径都能给出 TPS，哪些数字能用于上线验收？";
+var SECTIONS = [
+  {"id": "tldr", "heading": "TL;DR", "bodyHTML": "\u003cp>DeepInfer 的 1201 更新主要解决已有推理架构在不同硬件上的执行效率问题。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351\">本次 Commit\u003c/a>涉及 259 个文件，并更新了六个外部算子库 Submodule。\u003c/p>\u003cp>\u003cstrong>DeepInfer 通过原生融合算子、硬件感知的数据搬运以及设备端运行时协调，进一步释放 Ascend 950 的推理性能。\u003c/strong>\u003c/p>\u003cul>\u003cli>DeepInfer 已经开源 P/D Engine 角色、调度器和阶段级 Benchmark，但完整生产 EPD 服务、KV Store 和全局负载均衡仍未完整开源。\u003c/li>\u003cli>DeepInfer 补齐 Mega Gate、Mega-MHC、FP8 Einsum Output、Fused Attention 和 Native DeepSelect 的 Ascend 路径，并升级 CANN 9.2 至 9.3。TileLang 编译器版本保持 0.1.15。\u003c/li>\u003cli>DeepInfer 引入 UDMA Expert Shuffle、可选 Buddy Allocator、1GB HugePage、Prefill In-flight 调度、Target Sampling Graph 和 MTP DP Sync。\u003c/li>\u003cli>DeepSeek 披露了新机型 950DT-PC16 UBL128 的性能及单卡收入。缓存复用与差异化计价将计算吞吐转化为收入，但收入不能直接代表利润或性价比。\u003c/li>\u003c/ul>\u003cp>本文将源码变更、生产披露和工程推断分别标注。当前缺少本次 Commit 的同配置端到端消融，不能将线上性能全部归因于此次更新。\u003c/p>"},
+  {"id": "performance", "heading": "01. 同一条长请求，离线 Sweep 测阶段，线上服务还要交接 KV", "bodyHTML": "\u003cp>把这 131,072 个 token 拆成 126,976 个已缓存前缀 token（124K）和 4,096 个未缓存后缀 token（4K）。Prefill 需要处理后缀，Decode 需要持续读历史 KV。两条路径都要完成这些计算，差异出现在 Decode 从哪里拿到 KV。\u003c/p>\n\u003cp>\u003cstrong>离线 Sweep 在每次运行自己的 NORMAL Engine 内构造并复用前缀。生产 P/D 则把计算交给独立的 P、D 实例，验收还要覆盖交接和服务开销。\u003c/strong>\u003c/p>"},
+  {"id": "figure-benchmark", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 405\" role=\"img\" font-family=\"system-ui, sans-serif\">\n  \u003ctitle>One request, two measurement boundaries\u003c/title>\n  \u003cdesc>The sweep runs each stage in its own NORMAL Engine with a locally prepared prefix. The serving path moves KV from a separate P engine to D.\u003c/desc>\n  \u003cdefs>\u003cmarker id=\"sweep-arrow\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.4\"/>\u003c/marker>\u003cmarker id=\"serving-arrow\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#A54B22\" stroke-width=\"1.4\"/>\u003c/marker>\u003c/defs>\n  \u003crect x=\"0\" y=\"0\" width=\"720\" height=\"405\" rx=\"0\" fill=\"#FAFAF7\" stroke=\"none\"/>\n  \u003ctext x=\"26\" y=\"32\" fill=\"#57574E\" font-size=\"12\" font-weight=\"650\" text-anchor=\"start\">EXAMPLE REQUEST\u003c/text>\n  \u003crect x=\"26\" y=\"46\" width=\"504\" height=\"36\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003crect x=\"530\" y=\"46\" width=\"164\" height=\"36\" rx=\"4\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"40\" y=\"69\" fill=\"#567663\" font-size=\"15\" font-weight=\"600\" text-anchor=\"start\">124K tokens · cached prefix\u003c/text>\n  \u003ctext x=\"612\" y=\"69\" fill=\"#A54B22\" font-size=\"14\" font-weight=\"600\" text-anchor=\"middle\">4K tokens · suffix\u003c/text>\n  \u003ctext x=\"26\" y=\"101\" fill=\"#57574E\" font-size=\"12\" font-weight=\"400\" text-anchor=\"start\">Token segments shown schematically\u003c/text>\n  \u003crect x=\"26\" y=\"128\" width=\"320\" height=\"239\" rx=\"6\" fill=\"#F2F5F1\" stroke=\"#C0C9BE\"/>\n  \u003crect x=\"374\" y=\"128\" width=\"320\" height=\"239\" rx=\"6\" fill=\"#F7F3EC\" stroke=\"#CBC3B6\"/>\n  \u003ctext x=\"44\" y=\"157\" fill=\"#252521\" font-size=\"20\" font-weight=\"650\" text-anchor=\"start\">Offline stage sweep\u003c/text>\n  \u003ctext x=\"392\" y=\"157\" fill=\"#252521\" font-size=\"20\" font-weight=\"650\" text-anchor=\"start\">Production P/D\u003c/text>\n  \u003ctext x=\"44\" y=\"181\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">One NORMAL Engine per run\u003c/text>\n  \u003ctext x=\"392\" y=\"181\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">Separate engine instances\u003c/text>\n  \u003crect x=\"45\" y=\"218\" width=\"124\" height=\"54\" rx=\"6\" fill=\"#EAF2ED\" stroke=\"#96928A\"/>\u003ctext x=\"107.0\" y=\"250.0\" fill=\"#252521\" font-size=\"14\" font-weight=\"600\" text-anchor=\"middle\">Local prefix KV\u003c/text>\n  \u003crect x=\"202\" y=\"218\" width=\"125\" height=\"54\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"264.5\" y=\"250.0\" fill=\"#252521\" font-size=\"14\" font-weight=\"600\" text-anchor=\"middle\">P or D stage\u003c/text>\n  \u003cpath d=\"M169 245 H202\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#sweep-arrow)\"/>\n  \u003crect x=\"393\" y=\"218\" width=\"91\" height=\"54\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"438.5\" y=\"250.0\" fill=\"#252521\" font-size=\"14\" font-weight=\"600\" text-anchor=\"middle\">P engine\u003c/text>\n  \u003crect x=\"584\" y=\"218\" width=\"91\" height=\"54\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"629.5\" y=\"250.0\" fill=\"#252521\" font-size=\"14\" font-weight=\"600\" text-anchor=\"middle\">D engine\u003c/text>\n  \u003ctext x=\"534\" y=\"231\" fill=\"#A54B22\" font-size=\"13\" font-weight=\"650\" text-anchor=\"middle\">KV handoff\u003c/text>\n  \u003cpath d=\"M484 245 H584\" fill=\"none\" stroke=\"#A54B22\" stroke-width=\"1.7\" marker-end=\"url(#serving-arrow)\"/>\n  \u003ctext x=\"44\" y=\"309\" fill=\"#252521\" font-size=\"15\" font-weight=\"600\" text-anchor=\"start\">Measure the selected stage\u003c/text>\n  \u003ctext x=\"44\" y=\"334\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">Prefill tokens/s or Decode steps/s\u003c/text>\n  \u003ctext x=\"392\" y=\"309\" fill=\"#252521\" font-size=\"15\" font-weight=\"600\" text-anchor=\"start\">Measure the request end to end\u003c/text>\n  \u003ctext x=\"392\" y=\"334\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">Include KV handoff and queueing\u003c/text>\n\u003c/svg>", "caption": "Figure 01: One request, two measurement boundaries", "description": "左图的 P、D 测量分别运行，每次使用一个 NORMAL Engine 和本地缓存。右图展示独立 P、D 之间需要跨实例交接 KV 的概念边界。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/benchmark.py", "sourceLabel": "Benchmark 实现"},
+  {"id": "performance-details", "bodyHTML": "\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>生产披露指标\u003c/th>\n\u003cth>950DT-PC16 UBL128\u003c/th>\n\u003cth>SM100\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>未缓存 Prefill TPS / 卡\u003c/td>\n\u003ctd>26,030\u003c/td>\n\u003ctd>77,740\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Decode TPS / 卡\u003c/td>\n\u003ctd>7,409\u003c/td>\n\u003ctd>17,840\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>单用户输出 TPS\u003c/td>\n\u003ctd>137.9\u003c/td>\n\u003ctd>238.9\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>TTFT P50 / P90\u003c/td>\n\u003ctd>277 / 459 ms\u003c/td>\n\u003ctd>205 / 380 ms\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>TPOT（输出速度倒数）\u003c/td>\n\u003ctd>7.25 ms\u003c/td>\n\u003ctd>4.19 ms\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>平均输入长度（原表共享项）\u003c/td>\n\u003ctd>98,440 token\u003c/td>\n\u003ctd>98,440 token\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>平均输入缓存命中率（原表共享项）\u003c/td>\n\u003ctd>97.2%\u003c/td>\n\u003ctd>97.2%\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>生产集群 P:D 卡数比\u003c/td>\n\u003ctd>1.24:1\u003c/td>\n\u003ctd>1:1\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>闲时收入 / 卡 / 小时\u003c/td>\n\u003ctd>$17.6\u003c/td>\n\u003ctd>$47.5\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>\u003ca href=\"https://finance.sina.com.cn/jjxw/2026-12-01/doc-inkarxcw7326129.shtml\">DeepSeek 公开披露（新浪转载）\u003c/a>的\u003ca href=\"https://n.sinaimg.cn/finance/crawl/434/w550h684/20261201/c120-49dfe00292f72c7e7838cf1da7530cbc.png\">原始表图\u003c/a>记录了 2026 年 12 月 1 日北京时间 16:00–18:00（08:00–10:00 UTC）的线上运行数据。原表将平均输入长度 98,440 token 和平均输入缓存命中率 97.2% 列为共享项，未给出各平台的独立值。对照平台在表图中写作「竞品」，\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#L17\">官方部署 Q&amp;A\u003c/a>按对应的 $47.5 单卡小时收入标明为 SM100；本文不推断具体 GPU SKU。TPOT 是根据披露的单用户输出速度取倒数得到的。线上数据与下文可复现的离线 Sweep 口径不同。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/README.md\">官方 README\u003c/a>说明当前公开版本提供 Offline Inference 和规模化服务所需的核心能力。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/engine/engine_type.py\">EngineType\u003c/a>定义 NORMAL、PROMPT、COMPLETION；\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/engine/llm_engine.py#L829\">LLMEngine 的虚函数\u003c/a>保留 init_pd_split()、send_processed_prompts()、KV 保存和后处理等服务化接口。\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>已经开源\u003c/th>\n\u003cth>尚未完整开源\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>模型 Runtime、Sampler、P/D Scheduler\u003c/td>\n\u003ctd>完整 EPD 服务与跨实例请求交接\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Block/State Cache、Wide-EP、EPLB、DSpark\u003c/td>\n\u003ctd>生产 KV Store 和跨实例全局负载均衡\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>高性能算子、离线 Benchmark、结构化输出\u003c/td>\n\u003ctd>完整生产 Router、集群编排与故障恢复系统\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/benchmark.py\">benchmark.py\u003c/a>先计算真实 Prefix KV，再调用 fork_seq()。以官方 128K token 上下文、4K token 未缓存后缀为例，124K token 前缀在本地生成；Scheduler 共享历史 Block，克隆可变 State，必要时复制未写满的尾块。Benchmark 将额外的 Prefill 请求设为 max_tokens=1，使其产生首 Token 后退出，剩余请求形成指定大小的 Decode Batch。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/README.md#sweeps-and-pareto-curves\">Sweep 文档\u003c/a>分别使用 Ascend EP8 和 EP64 测 P、D，SM100 使用 EP4 和 EP64；每次运行都是一个 scale-up 域中的 NORMAL Engine。Prefill 吞吐来自稳态窗口内未缓存 Token 数，Decode 曲线由实测 SPS 和假定接受率换算。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/examples/sweep/plot_pareto.py#L58\">绘图源码\u003c/a>设置固定 nextn=3、a=75%，每步期望输出 τ=1+3a=3.25，CP=1 时单卡吞吐为 SPS×并发×τ。\u003c/p>\n\u003cp>共享 Prefix 降低物理 KV 占用，可能影响访存局部性；NORMAL 与独立 PE/CE 可能选用不同 Kernel。官方 Sweep 默认关闭动态 MTP 和专家周期重排，因此不单独证明 MTP DP Sync 或 UDMA 重排的收益。完整验收应建立 Kernel、NORMAL Stage、Dedicated Engine、KV Transfer 和在线 Serving 五级基线。\u003c/p>"},
+  {"id": "landscape", "heading": "02. 五处代码改动沿请求路径展开", "bodyHTML": "\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/commit/a679bb86ce36e883a98a97733492b686e5b9a08e\">直接父版本 a679bb8\u003c/a>已经具备 CED/YOCO、DSpark、Wide-EP、EPLB、SWA Bounded Replay 和异步调度等机制。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351\">1201 完整 Diff\u003c/a>显示新版本涉及 259 个变更文件。\u003c/p>\n\u003cp>\u003cstrong>沿这条长请求向下看，算子执行、跨卡数据搬运、并行组调度、CPU 与设备协调、KV 访问都出现了代码变化。\u003c/strong> 各项改动能降低多少耗时，需要逐项测量。\u003c/p>"},
+  {"id": "figure-landscape", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 390\" role=\"img\" style=\"display:block;width:100%;height:auto;font-family:Inter,Segoe UI,sans-serif\">\u003ctitle>landscape\u003c/title>\u003cdefs>\u003cmarker id=\"arr-landscape\" markerUnits=\"userSpaceOnUse\" markerWidth=\"7\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M0 0L6 4L0 8\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.2\"/>\u003c/marker>\u003c/defs>\u003crect width=\"700\" height=\"390\" rx=\"5\" fill=\"#EEEDE4\"/>\u003crect x=\"22\" y=\"22\" width=\"656\" height=\"346\" rx=\"4\" fill=\"#F9F8F3\"/>\u003crect x=\"190\" y=\"35\" width=\"320\" height=\"54\" rx=\"4\" fill=\"#DBD9CF\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"350\" y=\"57\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">DeepInfer 1201\u003c/text>\u003ctext x=\"350\" y=\"77\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Parent a679bb8 → 7008148\u003c/text>\u003crect x=\"38\" y=\"120\" width=\"297\" height=\"56\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"186.5\" y=\"143\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Kernel\u003c/text>\u003ctext x=\"186.5\" y=\"163\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Mega / FlashMLA / FP8\u003c/text>\u003crect x=\"365\" y=\"120\" width=\"297\" height=\"56\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"513.5\" y=\"143\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Communication\u003c/text>\u003ctext x=\"513.5\" y=\"163\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">UDMA / DeepEP\u003c/text>\u003crect x=\"38\" y=\"197\" width=\"297\" height=\"56\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"186.5\" y=\"220\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Load balancing\u003c/text>\u003ctext x=\"186.5\" y=\"240\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">EPLB / MTP DP\u003c/text>\u003crect x=\"365\" y=\"197\" width=\"297\" height=\"56\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"513.5\" y=\"220\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Runtime\u003c/text>\u003ctext x=\"513.5\" y=\"240\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">ZOS / Sampling Graph\u003c/text>\u003crect x=\"38\" y=\"274\" width=\"297\" height=\"56\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"186.5\" y=\"297\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">KV cache\u003c/text>\u003ctext x=\"186.5\" y=\"317\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">HugePage / Buddy\u003c/text>\u003crect x=\"365\" y=\"274\" width=\"297\" height=\"56\" rx=\"4\" fill=\"#DDE5E9\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"513.5\" y=\"297\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Deployment\u003c/text>\u003ctext x=\"513.5\" y=\"317\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">PC16 / P:D disclosure\u003c/text>\u003cpath d=\"M350 89L350 110\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.5\" marker-end=\"url(#arr-landscape)\"/>\u003c/svg>", "caption": "Figure 02: The 1201 optimization landscape", "description": "五个实现方向来自 Commit Diff；部署属于生产披露。", "source": "https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351", "sourceLabel": "Source"},
+  {"id": "landscape-details", "bodyHTML": "\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>维度\u003c/th>\n\u003cth>上一版\u003c/th>\n\u003cth>1201 版本\u003c/th>\n\u003cth>属性\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>算子\u003c/td>\n\u003ctd>已有 NPU 路径；部分 Mega 仅 GPU\u003c/td>\n\u003ctd>Fused Attention、Mega Gate/MHC、FP8 Einsum、Native TopK\u003c/td>\n\u003ctd>新增/扩展\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>通信\u003c/td>\n\u003ctd>DeepEP、已有 Shuffle\u003c/td>\n\u003ctd>SHMEM UDMA、DeepEP-Ascend 更新\u003c/td>\n\u003ctd>新增/强化\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>负载\u003c/td>\n\u003ctd>EPLB、DSpark、Balanced CP\u003c/td>\n\u003ctd>设备 EPLB Kernel、MTP DP Sync、压缩组对齐\u003c/td>\n\u003ctd>新增/强化\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Runtime\u003c/td>\n\u003ctd>已有 ZOS、Sampling\u003c/td>\n\u003ctd>Prefill In-flight、Target Sampling Graph、Batched Copy\u003c/td>\n\u003ctd>新增/强化\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>KV\u003c/td>\n\u003ctd>Free List、HugePage First\u003c/td>\n\u003ctd>可选 Buddy、1GB 大页、读写与量化优化\u003c/td>\n\u003ctd>新增/强化\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>正确性/VE\u003c/td>\n\u003ctd>部分确定性功能仅 GPU\u003c/td>\n\u003ctd>Ascend 确定性推理、VE GEMM Epilogue Fusion\u003c/td>\n\u003ctd>扩展\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>部署\u003c/td>\n\u003ctd>生产 EPD 原有架构\u003c/td>\n\u003ctd>新机型、性能与资源配比\u003c/td>\n\u003ctd>披露\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>本文将部署单列讨论，但部署披露不等同于本次 Commit 实现了完整 EPD。\u003c/p>"},
+  {"id": "kernel", "heading": "03. 顺着调用点查 Ascend 算子的实现来源", "bodyHTML": "\u003cp>上一节定位了算子这层改动。现在放大到 MoE 路由。hidden states 到达 Gate 时，谁计算专家得分，谁返回给后续 Dispatch？\u003c/p>\n\u003cp>\u003cstrong>\u003ccode>mlp.py\u003c/code> 把 hidden states 和 Gate 权重交给 DeepGEMM 的 \u003ccode>bf16_mega_gate\u003c/code>，拿到 Top-K 专家 ID 和权重。沿同样的方法，也能定位 Attention、RMSNorm 和引擎准备阶段调用的实现。\u003c/strong>\u003c/p>"},
+  {"id": "figure-kernel", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 405\" role=\"img\" font-family=\"system-ui, sans-serif\">\n  \u003ctitle>Where DeepInfer gets its Ascend kernels\u003c/title>\n  \u003cdesc>Rows show independent examples of DeepInfer operations and their implementation providers. The bottom band identifies the device environment.\u003c/desc>\n  \u003crect x=\"0\" y=\"0\" width=\"720\" height=\"405\" rx=\"0\" fill=\"#FAFAF7\" stroke=\"none\"/>\n  \u003cdefs>\u003cmarker id=\"di-kernel-call\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.4\"/>\u003c/marker>\u003c/defs>\n  \u003ctext x=\"27\" y=\"31\" fill=\"#252521\" font-size=\"17\" font-weight=\"650\" text-anchor=\"start\">DeepInfer work\u003c/text>\n  \u003ctext x=\"384\" y=\"31\" fill=\"#252521\" font-size=\"17\" font-weight=\"650\" text-anchor=\"start\">Implementation\u003c/text>\n  \u003crect x=\"26\" y=\"47\" width=\"285\" height=\"55\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003crect x=\"383\" y=\"47\" width=\"311\" height=\"55\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"42\" y=\"69\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">MoE routing\u003c/text>\n  \u003ctext x=\"42\" y=\"89\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">mlp.py\u003c/text>\n  \u003ctext x=\"399\" y=\"69\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">DeepGEMM-Ascend\u003c/text>\n  \u003ctext x=\"399\" y=\"89\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">bf16_mega_gate\u003c/text>\n  \u003cpath d=\"M311 74.5 H383\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#di-kernel-call)\"/>\n  \u003crect x=\"26\" y=\"117\" width=\"285\" height=\"55\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003crect x=\"383\" y=\"117\" width=\"311\" height=\"55\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"42\" y=\"139\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">Attention with KV cache\u003c/text>\n  \u003ctext x=\"42\" y=\"159\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">attention_backend.py\u003c/text>\n  \u003ctext x=\"399\" y=\"139\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">FlashMLA\u003c/text>\n  \u003ctext x=\"399\" y=\"159\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">flash_mla_with_kvcache\u003c/text>\n  \u003cpath d=\"M311 144.5 H383\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#di-kernel-call)\"/>\n  \u003crect x=\"26\" y=\"187\" width=\"285\" height=\"55\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003crect x=\"383\" y=\"187\" width=\"311\" height=\"55\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"42\" y=\"209\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">RMSNorm with per-token cast\u003c/text>\n  \u003ctext x=\"42\" y=\"229\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">layernorm.py\u003c/text>\n  \u003ctext x=\"399\" y=\"209\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">TileKernels\u003c/text>\n  \u003ctext x=\"399\" y=\"229\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">norm_forward_and_per_token_cast\u003c/text>\n  \u003cpath d=\"M311 214.5 H383\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#di-kernel-call)\"/>\n  \u003crect x=\"26\" y=\"257\" width=\"285\" height=\"55\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003crect x=\"383\" y=\"257\" width=\"311\" height=\"55\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"42\" y=\"279\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">CP prefill metadata\u003c/text>\n  \u003ctext x=\"42\" y=\"299\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Engine preparation\u003c/text>\n  \u003ctext x=\"399\" y=\"279\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">DeepInfer TileLang\u003c/text>\n  \u003ctext x=\"399\" y=\"299\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">prepare_cp_prefill_metadata_tl\u003c/text>\n  \u003cpath d=\"M311 284.5 H383\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#di-kernel-call)\"/>\n  \u003crect x=\"26\" y=\"337\" width=\"668\" height=\"42\" rx=\"4\" fill=\"#F3EEE6\" stroke=\"#BDB4A6\"/>\n  \u003ctext x=\"42\" y=\"363\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">Ascend environment\u003c/text>\n  \u003ctext x=\"233\" y=\"363\" fill=\"#57574E\" font-size=\"15\" font-weight=\"400\" text-anchor=\"start\">CANN 9.3 · ACL Runtime · Device\u003c/text>\n\u003c/svg>", "caption": "Figure 03: Where DeepInfer gets its Ascend kernels", "description": "每行给出一个独立的调用例子。底栏给出 Ascend 的运行环境。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py", "sourceLabel": "MoE Gate 调用点"},
+  {"id": "kernel-details", "bodyHTML": "\u003cp>把前两行对照起来看。MoE Gate 返回专家选择和权重，后续需要把 token 激活送去对应 Rank。Attention backend 则把查询和已有 KV 交给 FlashMLA。RMSNorm 依据 FP8 参数选择普通 Norm 或 Norm 加 Cast。读到这里，就能沿调用点找到实际实现，并在 Profile 中检查当前配置走到了哪条路径。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepGEMM-Ascend/compare/3a35326271b069b8b5bf1a754435acd6cc91575b...fd5d22d85e17d6b47bab5587a53cde4a7c3c7cf7\">DeepGEMM-Ascend Diff\u003c/a>新增 mega_gate、mega_mhc API 和 JIT Kernel。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/mlp.py\">mlp.py\u003c/a>移除 Mega Gate 的 GPU 限制，调用 deep_gemm.bf16_mega_gate；\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/hc.py\">hc.py\u003c/a>移除 Mega-MHC 的 GPU 限制，但保留 hc_mult 与维度条件。Mega Gate 将专家打分和路由相关计算融合；Mega-MHC 则减少多路残差的中间计算与搬运。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/models/v4_modules/attn.py\">attn.py\u003c/a>在量化粒度为 32 且不需要 clamp 时允许 FP8 Einsum 输出，减少后续转换；具体命中率取决于实际模型配置。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/FlashMLA/compare/2e5429fc5653bab6e081f09477126f731882a6a9...bfba1fdfafc28fd9eb9b8e91319033976339940c\">FlashMLA Diff\u003c/a>新增多个 64/128 Head、FP4、Norm 与 Sink 的组合，\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/attention_backend.py\">Attention backend\u003c/a>调用 sparse prefill、带 KV cache 的 Attention 和融合路径。\u003ca href=\"https://github.com/deepseek-ai/DeepSelect/compare/bfa4507d935f17ebfc3d0f00ff7d3c9a4d0e5c18...e90f113014a2b8ad49082ecc4829c4511b1e9c13\">DeepSelect Diff\u003c/a>新增 BF16/FP32 原生 Ascend Kernel，同时 DeepInfer 删除 npu_ops/deep_select.py 的旧适配层；TopK 可以用于 Sparse Indexer 等选择任务，不能只归入 Sampling。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/layernorm.py\">layernorm.py\u003c/a>改用 TileKernels 的 norm_forward 和 norm_forward_and_per_token_cast，内部 norm.py 与 rstd_1ulp.py 被删除。\u003ca href=\"https://github.com/deepseek-ai/TileKernels/tree/370fc7fcc09a6f7ea04679ee65c9a9f3b50f4a18\">TileKernels 固定版本\u003c/a>负责公共 Norm、Cast、Quant 与 mHC 子算子。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/tilelang_ops/asc\">自定义 Ascend TileLang 目录\u003c/a>则新增 cp_compress_plan.py、prepare_cp_prefill_metadata.py、prepare_verification_input.py、eplb_schedule.py、update_eplb_step.py、prepare_prefill_ngram.py，并重构 KV Store、Sampler、Random Sampling、Fused Transform 等实现。\u003c/p>\n\u003cp>\u003cstrong>1201 的算子与运行时改动\u003c/strong>\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>算子\u003c/th>\n\u003cth>实际实现来源\u003c/th>\n\u003cth>本次变化\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>Mega Gate / Mega-MHC\u003c/td>\n\u003ctd>DeepGEMM-Ascend\u003c/td>\n\u003ctd>新增 API、JIT、Layout、SIMD 及测试\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Mega MoE / FP8 Einsum\u003c/td>\n\u003ctd>DeepGEMM-Ascend\u003c/td>\n\u003ctd>强化已有实现并扩展 FP8 输出路径\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Fused Attention / FP4 Sparse Attention\u003c/td>\n\u003ctd>FlashMLA\u003c/td>\n\u003ctd>扩展 Ascend .asc Kernel 与配置\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Native TopK\u003c/td>\n\u003ctd>DeepSelect\u003c/td>\n\u003ctd>新增 BF16 / FP32 专用实现\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Dispatch / Combine\u003c/td>\n\u003ctd>DeepEP-Ascend、Mega MoE\u003c/td>\n\u003ctd>外部库升级\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>RMSNorm + Cast / SwiGLU / Quant\u003c/td>\n\u003ctd>TileKernels\u003c/td>\n\u003ctd>迁移或强化\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>KV / CP / Sampling / MTP / EPLB\u003c/td>\n\u003ctd>DeepInfer TileLang\u003c/td>\n\u003ctd>新增与重构\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Expert Weight Shuffle\u003c/td>\n\u003ctd>Ascend C + ACLSHMEM\u003c/td>\n\u003ctd>新增 UDMA 路径\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>1GB HugePage\u003c/td>\n\u003ctd>CANN ACL Runtime\u003c/td>\n\u003ctd>新增集成\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>\u003cstrong>依赖版本\u003c/strong>\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>依赖\u003c/th>\n\u003cth>上一版\u003c/th>\n\u003cth>1201\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>CANN\u003c/td>\n\u003ctd>9.2\u003c/td>\n\u003ctd>9.3\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>torch-npu\u003c/td>\n\u003ctd>2.13.0rc1\u003c/td>\n\u003ctd>2.13.0\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>PyTorch CPU\u003c/td>\n\u003ctd>2.13.0+cpu\u003c/td>\n\u003ctd>2.13.0+cpu\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>TileLang\u003c/td>\n\u003ctd>0.1.15\u003c/td>\n\u003ctd>0.1.15\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>TileKernels\u003c/td>\n\u003ctd>2.1.0\u003c/td>\n\u003ctd>Git 370fc7f\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Triton（Ascend）\u003c/td>\n\u003ctd>未显式声明\u003c/td>\n\u003ctd>3.7.1\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements-ascend.txt\">Ascend requirements\u003c/a>和\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/requirements.txt\">公共 requirements\u003c/a>给出了依赖版本。CANN 9.3 提供这一版的运行环境，融合算子的实现归属要回到各自的调用点和库版本核对。\u003c/p>\n\u003cp>验证时先确认路径实际启用，再比较 Kernel 耗时、HBM 流量和阶段用时。要测 CANN 版本本身的收益，还需要保持外部算子库与其他配置一致。\u003c/p>"},
+  {"id": "communication", "heading": "04. 每层搬 Token，周期性重排搬专家权重", "bodyHTML": "\u003cp>沿着一次 MoE Forward 看，Token 所在的 Rank 先发送激活，专家计算后再返回结果。运行一段时间后，如果热点专家需要重排，目标 Rank 还会从源 Rank 搬一份权重。要解释 UDMA 能省哪里的时间，先画清楚两次搬运。\u003c/p>\n\u003cp>\u003cstrong>DeepInfer 在继续升级 DeepEP-Ascend 的同时，新增基于 ACLSHMEM UDMA 的 Expert Weight Shuffle，以降低动态专家重排成本。\u003c/strong>\u003c/p>"},
+  {"id": "figure-communication", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 405\" role=\"img\" font-family=\"system-ui, sans-serif\">\n  \u003ctitle>Token traffic and expert weight movement\u003c/title>\n  \u003cdesc>Activations and expert outputs travel in opposite directions during a forward pass. During expert shuffle, the destination requests a remote read and the source supplies the weight payload.\u003c/desc>\n  \u003cdefs>\u003cmarker id=\"moe-data\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.4\"/>\u003c/marker>\u003cmarker id=\"weight-data\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#A54B22\" stroke-width=\"1.4\"/>\u003c/marker>\u003cmarker id=\"weight-control\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#57574E\" stroke-width=\"1.4\"/>\u003c/marker>\u003c/defs>\n  \u003crect x=\"0\" y=\"0\" width=\"720\" height=\"405\" rx=\"0\" fill=\"#FAFAF7\" stroke=\"none\"/>\n  \u003crect x=\"26\" y=\"63\" width=\"320\" height=\"265\" rx=\"6\" fill=\"#F2F5F1\" stroke=\"#C0C9BE\"/>\n  \u003crect x=\"374\" y=\"63\" width=\"320\" height=\"265\" rx=\"6\" fill=\"#F7F3EC\" stroke=\"#CBC3B6\"/>\n  \u003ctext x=\"44\" y=\"97\" fill=\"#252521\" font-size=\"20\" font-weight=\"650\" text-anchor=\"start\">MoE Forward\u003c/text>\n  \u003ctext x=\"392\" y=\"97\" fill=\"#252521\" font-size=\"20\" font-weight=\"650\" text-anchor=\"start\">Expert weight shuffle\u003c/text>\n  \u003ctext x=\"44\" y=\"121\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">Each MoE layer\u003c/text>\n  \u003ctext x=\"392\" y=\"121\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">When expert placement changes\u003c/text>\n  \u003crect x=\"43\" y=\"159\" width=\"82\" height=\"120\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"84.0\" y=\"224.0\" fill=\"#252521\" font-size=\"13\" font-weight=\"600\" text-anchor=\"middle\">Token rank\u003c/text>\n  \u003crect x=\"247\" y=\"159\" width=\"82\" height=\"120\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"288.0\" y=\"224.0\" fill=\"#252521\" font-size=\"13\" font-weight=\"600\" text-anchor=\"middle\">Expert rank\u003c/text>\n  \u003crect x=\"391\" y=\"159\" width=\"83\" height=\"120\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"432.5\" y=\"224.0\" fill=\"#252521\" font-size=\"13\" font-weight=\"600\" text-anchor=\"middle\">Source rank\u003c/text>\n  \u003crect x=\"593\" y=\"159\" width=\"83\" height=\"120\" rx=\"6\" fill=\"#FAFAF7\" stroke=\"#96928A\"/>\u003ctext x=\"634.5\" y=\"224.0\" fill=\"#252521\" font-size=\"13\" font-weight=\"600\" text-anchor=\"middle\">Target rank\u003c/text>\n  \u003cpath d=\"M125 192 H247\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#moe-data)\"/>\n  \u003ctext x=\"186\" y=\"178\" fill=\"#567663\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">Activations\u003c/text>\n  \u003cpath d=\"M247 247 H125\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#moe-data)\"/>\n  \u003ctext x=\"186\" y=\"267\" fill=\"#567663\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">Expert outputs\u003c/text>\n  \u003cpath d=\"M593 192 H474\" fill=\"none\" stroke=\"#57574E\" stroke-width=\"1.7\" marker-end=\"url(#weight-control)\" stroke-dasharray=\"5 4\"/>\n  \u003ctext x=\"533.5\" y=\"178\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">Remote read\u003c/text>\n  \u003cpath d=\"M474 247 H593\" fill=\"none\" stroke=\"#A54B22\" stroke-width=\"1.7\" marker-end=\"url(#weight-data)\"/>\n  \u003ctext x=\"533.5\" y=\"267\" fill=\"#A54B22\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">Weight payload\u003c/text>\n  \u003ctext x=\"186\" y=\"308\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">Dispatch / Combine\u003c/text>\n  \u003ctext x=\"534\" y=\"308\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">ACLSHMEM UDMA\u003c/text>\n  \u003cpath d=\"M127 361 H154\" fill=\"none\" stroke=\"#567663\" stroke-width=\"1.7\" marker-end=\"url(#moe-data)\"/>\n  \u003ctext x=\"163\" y=\"366\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Data movement\u003c/text>\n  \u003cpath d=\"M376 361 H403\" fill=\"none\" stroke=\"#57574E\" stroke-width=\"1.7\" marker-end=\"url(#weight-control)\" stroke-dasharray=\"5 4\"/>\n  \u003ctext x=\"412\" y=\"366\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Read issued by the target\u003c/text>\n\u003c/svg>", "caption": "Figure 04: Token traffic and expert weight movement", "description": "左图的激活与专家输出随 MoE Forward 往返。右图的目标 Rank 发起远端读，权重从源 Rank 移到目标 Rank。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/eplb/asc/udma_copy.cpp", "sourceLabel": "UDMA 实现"},
+  {"id": "communication-details", "bodyHTML": "\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>通信类型\u003c/th>\n\u003cth>搬运对象\u003c/th>\n\u003cth>频率\u003c/th>\n\u003cth>实现\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>Dispatch / Combine\u003c/td>\n\u003ctd>Token Activation\u003c/td>\n\u003ctd>每层 Forward\u003c/td>\n\u003ctd>DeepEP-Ascend / Mega MoE\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Expert Shuffle\u003c/td>\n\u003ctd>Expert Weight\u003c/td>\n\u003ctd>周期重排\u003c/td>\n\u003ctd>Ascend C + ACLSHMEM UDMA\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>CP Communication\u003c/td>\n\u003ctd>Context / Metadata\u003c/td>\n\u003ctd>CP Prefill\u003c/td>\n\u003ctd>CP / UserBuffer\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/eplb/asc/udma_copy.cpp\">UDMA 实现\u003c/a>配置 QP 数量与网络层，构建 Peer Read 描述符，在设备 Stream 提交读取并使用 Barrier；\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/eplb/shuffle_ops.py\">Shuffle Ops\u003c/a>建立 NPU UDMA 路径，与 GPU IPC 路径区分。\u003ca href=\"https://github.com/deepseek-ai/DeepEP-Ascend/compare/3b25377d04b24fc6154698ded78a2bcb2c59afff...f5ea3045ba7f5c181b10f804f1eabd572db7b431\">DeepEP-Ascend Diff\u003c/a>包含通信库的广泛更新，仍需根据真实 Trace 判断 Dispatch/Combine 的独立收益。\u003c/p>\n\u003cp>UDMA 主要降低权重重排成本，不代表每层 Token All-to-All 都由同一条 UDMA 路径加速。验证时应分别采集 Shuffle 延迟、重排期间的 Decode 长尾、Dispatch/Combine 耗时和实际链路带宽。\u003c/p>"},
+  {"id": "load", "heading": "05. Decode 同步组要一起决定验证多少 Draft Token", "bodyHTML": "\u003cp>当不同 DP Rank 的请求数量、历史 KV 长度和 Draft 置信度不一致时，单个 Rank 的最优验证预算可能拖慢整个同步执行组。\u003c/p>\n\u003cp>\u003cstrong>DeepInfer 同时优化 Expert Placement 和跨 DP Rank 的验证预算，目标是提升整个执行组的有效 Token 吞吐。\u003c/strong>\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/mtp_varlen.hpp\">MTP Varlen Scheduler\u003c/a>新增 disable、auto、simple、complex 同步策略。simple 采用各 Rank 局部最优 Q 的上中位数并确保 Graph Bucket 可容纳每个 Rank 的请求；complex 在候选区间中聚合期望收益之和与最大执行时间，选择全局更合适的 Q。这里的 Q 是每步验证预算，而非 Attention Query 张量。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/tilelang_ops/asc/eplb_schedule.py\">EPLB Device Kernel\u003c/a>将部分专家调度辅助工作下沉至 Device；CP Mirror 和压缩组对齐则减少序列切分破坏 C2 压缩边界的问题。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md\">官方部署 Q&amp;A\u003c/a>另行披露生产 Prefill 按上下文长度分桶和 compute quota 分配负载，Decode 同时平衡并发数与 KV 长度；这些跨实例组件不能视为本次仓库的完整实现。\u003c/p>\n\u003cp>验证 MTP 应报告实际接受 Token/s、平均验证长度、Rank 等待时间及低并发退化，而不能直接使用关闭动态 MTP 的官方 Sweep 作为消融结果。\u003c/p>"},
+  {"id": "figure-load", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 390\" role=\"img\" style=\"display:block;width:100%;height:auto;font-family:Inter,Segoe UI,sans-serif\">\u003ctitle>load\u003c/title>\u003cdefs>\u003cmarker id=\"arr-load\" markerUnits=\"userSpaceOnUse\" markerWidth=\"7\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M0 0L6 4L0 8\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.2\"/>\u003c/marker>\u003c/defs>\u003crect width=\"700\" height=\"390\" rx=\"5\" fill=\"#EEEDE4\"/>\u003crect x=\"22\" y=\"22\" width=\"656\" height=\"346\" rx=\"4\" fill=\"#F9F8F3\"/>\u003ctext x=\"55\" y=\"48\" text-anchor=\"start\" font-size=\"15\" font-weight=\"600\" fill=\"#41413B\">Rank-local budget\u003c/text>\u003ctext x=\"55\" y=\"83\" text-anchor=\"start\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Rank 0\u003c/text>\u003crect x=\"130\" y=\"66\" width=\"125\" height=\"25\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003crect x=\"255\" y=\"66\" width=\"105\" height=\"25\" rx=\"4\" fill=\"#E5CDBC\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"55\" y=\"121\" text-anchor=\"start\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Rank 1\u003c/text>\u003crect x=\"130\" y=\"104\" width=\"230\" height=\"25\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"55\" y=\"159\" text-anchor=\"start\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Rank 2\u003c/text>\u003crect x=\"130\" y=\"142\" width=\"165\" height=\"25\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003crect x=\"295\" y=\"142\" width=\"65\" height=\"25\" rx=\"4\" fill=\"#E5CDBC\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"480\" y=\"102\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Wait for slowest rank\u003c/text>\u003ctext x=\"55\" y=\"222\" text-anchor=\"start\" font-size=\"15\" font-weight=\"600\" fill=\"#41413B\">DP-aware budget\u003c/text>\u003ctext x=\"55\" y=\"257\" text-anchor=\"start\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Rank 0\u003c/text>\u003crect x=\"130\" y=\"243\" width=\"190\" height=\"22\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"55\" y=\"287\" text-anchor=\"start\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Rank 1\u003c/text>\u003crect x=\"130\" y=\"273\" width=\"190\" height=\"22\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"55\" y=\"317\" text-anchor=\"start\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Rank 2\u003c/text>\u003crect x=\"130\" y=\"303\" width=\"190\" height=\"22\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003crect x=\"400\" y=\"245\" width=\"246\" height=\"68\" rx=\"4\" fill=\"#DDE5E9\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"523\" y=\"274\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Global decision\u003c/text>\u003ctext x=\"523\" y=\"294\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Sum benefit / max time\u003c/text>\u003cpath d=\"M320 284L400 284\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.5\" marker-end=\"url(#arr-load)\"/>\u003c/svg>", "caption": "Figure 05: Coordinating verification budgets", "description": "各 Rank 的局部预算可能造成同步等待；全局调度考虑期望收益与执行时间。本图非实测耗时。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/mtp_varlen.hpp", "sourceLabel": "Source"},
+  {"id": "runtime", "heading": "06. Prefill 流水让 CPU 后处理和下一步 Forward 重叠", "bodyHTML": "\u003cp>回到这条请求的 4K 未缓存后缀。如果调度器把它分成多个 Prefill Chunk，设备完成第 N 步后，下一步 Forward 要等 CPU 把本轮结果处理完吗？\u003c/p>\n\u003cp>\u003cstrong>启用异步调度（ZOS）后，CPU 可以提前安排 N+1。N 步的设备结果就绪后，CPU 处理 N 的结果时，设备已经可以执行 N+1 的 Forward。\u003c/strong>\u003c/p>"},
+  {"id": "figure-runtime", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 405\" role=\"img\" font-family=\"system-ui, sans-serif\">\n  \u003ctitle>Prefill execution with and without ZOS\u003c/title>\n  \u003cdesc>The two timelines align sample N. Without overlap, the device waits during CPU work. With zero-overhead scheduling enabled, CPU post-processing for N overlaps device forward for N+1.\u003c/desc>\n  \u003crect x=\"0\" y=\"0\" width=\"720\" height=\"405\" rx=\"0\" fill=\"#FAFAF7\" stroke=\"none\"/>\n  \u003cdefs>\u003cmarker id=\"di-runtime-time\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M1 1 L7 4 1 7\" fill=\"none\" stroke=\"#57574E\" stroke-width=\"1.4\"/>\u003c/marker>\u003c/defs>\n  \u003ctext x=\"26\" y=\"31\" fill=\"#252521\" font-size=\"19\" font-weight=\"650\" text-anchor=\"start\">Serialized schedule\u003c/text>\n  \u003ctext x=\"26\" y=\"197\" fill=\"#252521\" font-size=\"19\" font-weight=\"650\" text-anchor=\"start\">Prefill with ZOS enabled\u003c/text>\n  \u003cpath d=\"M105 47 H687\" fill=\"none\" stroke=\"#C7C2B9\"/>\n  \u003cpath d=\"M105 213 H687\" fill=\"none\" stroke=\"#C7C2B9\"/>\n  \u003crect x=\"374\" y=\"226\" width=\"87\" height=\"103\" rx=\"2\" fill=\"#FDF3EA\" stroke=\"none\"/>\n  \u003ctext x=\"27\" y=\"84\" fill=\"#252521\" font-size=\"14\" font-weight=\"650\" text-anchor=\"start\">CPU\u003c/text>\n  \u003ctext x=\"27\" y=\"130\" fill=\"#252521\" font-size=\"14\" font-weight=\"650\" text-anchor=\"start\">Device\u003c/text>\n  \u003ctext x=\"27\" y=\"250\" fill=\"#252521\" font-size=\"14\" font-weight=\"650\" text-anchor=\"start\">CPU\u003c/text>\n  \u003ctext x=\"27\" y=\"296\" fill=\"#252521\" font-size=\"14\" font-weight=\"650\" text-anchor=\"start\">Device\u003c/text>\n  \u003crect x=\"105\" y=\"65\" width=\"89\" height=\"29\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003ctext x=\"149.5\" y=\"84\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Schedule N\u003c/text>\n  \u003crect x=\"374\" y=\"65\" width=\"87\" height=\"29\" rx=\"4\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"417.5\" y=\"84\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Post N\u003c/text>\n  \u003crect x=\"461\" y=\"65\" width=\"89\" height=\"29\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003ctext x=\"505.5\" y=\"84\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Schedule N+1\u003c/text>\n  \u003crect x=\"194\" y=\"111\" width=\"115\" height=\"29\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"251.5\" y=\"130\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Forward N\u003c/text>\n  \u003crect x=\"309\" y=\"111\" width=\"65\" height=\"29\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"341.5\" y=\"130\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Sample N\u003c/text>\n  \u003crect x=\"374\" y=\"111\" width=\"176\" height=\"29\" rx=\"4\" fill=\"none\" stroke=\"#A54B22\" stroke-dasharray=\"5 4\"/>\n  \u003ctext x=\"462.0\" y=\"130\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Idle\u003c/text>\n  \u003crect x=\"550\" y=\"111\" width=\"127\" height=\"29\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"613.5\" y=\"130\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Forward N+1\u003c/text>\n  \u003crect x=\"105\" y=\"231\" width=\"89\" height=\"29\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003ctext x=\"149.5\" y=\"250\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Schedule N\u003c/text>\n  \u003crect x=\"270\" y=\"231\" width=\"89\" height=\"29\" rx=\"4\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n  \u003ctext x=\"314.5\" y=\"250\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Schedule N+1\u003c/text>\n  \u003crect x=\"374\" y=\"231\" width=\"87\" height=\"29\" rx=\"4\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"417.5\" y=\"250\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Post N\u003c/text>\n  \u003crect x=\"194\" y=\"277\" width=\"115\" height=\"29\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"251.5\" y=\"296\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Forward N\u003c/text>\n  \u003crect x=\"309\" y=\"277\" width=\"65\" height=\"29\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"341.5\" y=\"296\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Sample N\u003c/text>\n  \u003crect x=\"374\" y=\"277\" width=\"127\" height=\"29\" rx=\"4\" fill=\"#EAF2ED\" stroke=\"#567663\"/>\n  \u003ctext x=\"437.5\" y=\"296\" fill=\"#252521\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\">Forward N+1\u003c/text>\n  \u003ctext x=\"417.5\" y=\"322\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"650\" text-anchor=\"middle\">Overlap\u003c/text>\n  \u003cpath d=\"M105 351 H686\" fill=\"none\" stroke=\"#57574E\" stroke-width=\"1.2\" marker-end=\"url(#di-runtime-time)\"/>\n  \u003ctext x=\"685\" y=\"375\" fill=\"#57574E\" font-size=\"13\" font-weight=\"600\" text-anchor=\"end\">Execution order\u003c/text>\n  \u003ctext x=\"105\" y=\"375\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Illustrative intervals\u003c/text>\n\u003c/svg>", "caption": "Figure 06: Prefill execution with and without ZOS", "description": "两组泳道以第 N 步采样结束为对照。上图设备等待 CPU 后处理和下一次调度，下图高亮 CPU 后处理与设备执行的重叠区间。横向长度为示意。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#asynchronous-scheduling-zero-overhead-batch-scheduler", "sourceLabel": "官方调度说明"},
+  {"id": "runtime-details", "bodyHTML": "\u003cp>让这两个 Chunk 提前排队，需要 \u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/scheduler.hpp\">Scheduler\u003c/a> 把 \u003ccode>total_inflight_tokens\u003c/code> 计入有效已调度长度，并提前为后续 Chunk 预留 KV。若请求取消，Scheduler 先处理未完成的 KV 写入。PROMPT Engine 默认关闭 ZOS，复跑前要核对实际角色配置。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/worker/target_sampling_cuda_graph_runner.py\">Target Sampling Graph\u003c/a>捕获目标模型的归一化、矩阵乘法、mask 与 verification；Main、Target Sampling 和 DFlash 共用 Graph Memory Pool，并按顺序 replay。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/copy_streams.cpp\">copy_streams.cpp\u003c/a>将符合条件且不超过 64 KiB 的小 Tensor 聚合至 pinned staging buffer，共享 Device Allocation，以 Event 约束消费者；大 Tensor 不经过这层 staging。NVIDIA D2D 支持 cuMemcpyBatchAsync，Ascend 仍循环提交 aclrtMemcpyAsync。\u003c/p>\n\u003cp>要验证图中空档是否缩短，先对齐同一负载下的 CPU Launch Gap 和设备空闲区间，再看 TTFT、TPOT 是否跟着变。Sampling Graph 还需要检查 Graph Memory。CP Metadata Fusion、确定性采样和 VE 下采样属于这版的其他改动，各自按对应路径验证。\u003c/p>"},
+  {"id": "kv", "heading": "07. KV Block ID 和设备大页由不同的分配层决定", "bodyHTML": "\u003cp>这条请求处理后缀时仍要为新增 KV 分配空间。Scheduler 看到的是可用 Block ID，设备分配器处理的是承载这些数据的内存。追踪这两层，才能知道该看 Block ID 的分布，还是大页分配和访问的结果。\u003c/p>\n\u003cp>\u003cstrong>DeepInfer 在已有 Block/State Cache 机制之上新增 1GB HugePage 和可选 Buddy Allocator，并强化 KV 读写与量化 Kernel。\u003c/strong>\u003c/p>"},
+  {"id": "figure-kv", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 405\" role=\"img\" font-family=\"system-ui, sans-serif\">\n  \u003ctitle>Logical blocks and physical pages\u003c/title>\n  \u003cdesc>The upper rows compare example logical block allocations using a shared index. The lower row compares the ACL allocation mode for the buffer that backs KV.\u003c/desc>\n  \u003crect x=\"0\" y=\"0\" width=\"720\" height=\"405\" rx=\"0\" fill=\"#FAFAF7\" stroke=\"none\"/>\n  \u003ctext x=\"26\" y=\"34\" fill=\"#252521\" font-size=\"20\" font-weight=\"650\" text-anchor=\"start\">Logical allocation\u003c/text>\n  \u003ctext x=\"26\" y=\"62\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">One request receives four blocks in this example.\u003c/text>\n  \u003ctext x=\"26\" y=\"129\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">Free List\u003c/text>\n  \u003ctext x=\"26\" y=\"149\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Default\u003c/text>\n  \u003ctext x=\"26\" y=\"189\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">Buddy\u003c/text>\n  \u003ctext x=\"26\" y=\"209\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Optional\u003c/text>\n  \u003ctext x=\"174\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B0\u003c/text>\n  \u003crect x=\"155\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"155\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"219\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B1\u003c/text>\n  \u003crect x=\"200\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"219\" y=\"134\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003crect x=\"200\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"264\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B2\u003c/text>\n  \u003crect x=\"245\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"245\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"309\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B3\u003c/text>\n  \u003crect x=\"290\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"309\" y=\"134\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003crect x=\"290\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"354\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B4\u003c/text>\n  \u003crect x=\"335\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"335\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"354\" y=\"194\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003ctext x=\"399\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B5\u003c/text>\n  \u003crect x=\"380\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"380\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"399\" y=\"194\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003ctext x=\"444\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B6\u003c/text>\n  \u003crect x=\"425\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"425\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"444\" y=\"194\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003ctext x=\"489\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B7\u003c/text>\n  \u003crect x=\"470\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"470\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"489\" y=\"194\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003ctext x=\"534\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B8\u003c/text>\n  \u003crect x=\"515\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"534\" y=\"134\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003crect x=\"515\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"579\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B9\u003c/text>\n  \u003crect x=\"560\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"560\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"624\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B10\u003c/text>\n  \u003crect x=\"605\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAEADB\" stroke=\"#A54B22\"/>\n  \u003ctext x=\"624\" y=\"134\" fill=\"#A54B22\" font-size=\"12\" font-weight=\"400\" text-anchor=\"middle\">●\u003c/text>\n  \u003crect x=\"605\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003ctext x=\"669\" y=\"94\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">B11\u003c/text>\n  \u003crect x=\"650\" y=\"112\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003crect x=\"650\" y=\"172\" width=\"38\" height=\"34\" rx=\"3\" fill=\"#FAFAF7\" stroke=\"#B6B1A6\"/>\n  \u003cpath d=\"M26 236 H694\" fill=\"none\" stroke=\"#C7C2B9\" stroke-width=\"1.7\"/>\n  \u003ctext x=\"26\" y=\"271\" fill=\"#252521\" font-size=\"20\" font-weight=\"650\" text-anchor=\"start\">Device memory allocation\u003c/text>\n  \u003ctext x=\"26\" y=\"297\" fill=\"#57574E\" font-size=\"14\" font-weight=\"400\" text-anchor=\"start\">The ACL allocation mode applies to the memory backing the cache.\u003c/text>\n  \u003crect x=\"26\" y=\"319\" width=\"320\" height=\"59\" rx=\"6\" fill=\"#F2F5F1\" stroke=\"#C0C9BE\"/>\n  \u003crect x=\"374\" y=\"319\" width=\"320\" height=\"59\" rx=\"6\" fill=\"#F7F3EC\" stroke=\"#CBC3B6\"/>\n  \u003ctext x=\"43\" y=\"342\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">Previous mode\u003c/text>\n  \u003ctext x=\"43\" y=\"363\" fill=\"#252521\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">HugePage First\u003c/text>\n  \u003ctext x=\"391\" y=\"342\" fill=\"#57574E\" font-size=\"13\" font-weight=\"400\" text-anchor=\"start\">1201 KV allocation\u003c/text>\n  \u003ctext x=\"391\" y=\"363\" fill=\"#A54B22\" font-size=\"15\" font-weight=\"650\" text-anchor=\"start\">1 GiB HugePage Only\u003c/text>\n\u003c/svg>", "caption": "Figure 07: Logical blocks and physical pages", "description": "上半图共享同一组示例 Block ID，Buddy 在可用时倾向于分配连续 ID。下半图展示设备为 KV 内存选择的大页策略。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/block_allocator.cpp", "sourceLabel": "Block Allocator 源码"},
+  {"id": "kv-details", "bodyHTML": "\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/asc_utils.cpp\">asc_utils.cpp\u003c/a>将 KV Cache 的分配改为 ACL_MEM_MALLOC_HUGE1G_ONLY，并按 1 GiB 请求对齐。普通分配仍使用 HugePage First 和 4 KiB 请求对齐。大页可能减轻地址映射与 TLB 压力，但也可能产生对齐浪费和分配失败，不能从代码直接得出性能百分比。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/csrc/engine/block_allocator.cpp\">Block Allocator\u003c/a>将空闲块策略与引用计数分离，提供 FIFO Free List 和 Buddy 实现。Buddy 尽量为同一请求分配连续 Block ID，释放时合并空闲块。DEEPINFER_KV_BLOCK_ALLOCATOR 默认仍为 freelist，Buddy 是可选策略；逻辑连续性也不自动等于物理连续或显存容量减少。\u003c/p>\n\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/deepinfer/model_executor/layers/tilelang_ops/asc\">KV TileLang Kernel\u003c/a>进一步优化 compress、kv_quant、store_kv_cache、load_paged_kv_cache 和 swa_index。\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md\">官方部署 Q&amp;A\u003c/a>描述的生产 KV Store 则将 Block KV 存入独立 3FS SSD 集群，将 SWA State 留在 Host Memory 并支持跨机拉取。官方披露约 100 PiB SSD、Agent 3 天和 Chatbot 7 天保留周期；这些是生产设计，不是仓库新增的分布式 KV Store 实现。\u003c/p>\n\u003cp>对于 PD 服务验收，应分别观察逻辑块分配、1 GiB 大页成功率、KV 访问带宽、跨实例 Block/State 传输、缓存命中率及恢复正确性。\u003c/p>"},
+  {"id": "deployment", "heading": "08. 950DT-PC16 的 P/D 配置有两种尺度", "bodyHTML": "\u003cp>Prefill 在单步内处理大量 token，Decode 则在小步迭代中频繁读取专家权重和 KV。即使采用同一机型，两阶段也可以使用不同大小的并行组。\u003c/p>\n\u003cp>\u003cstrong>950DT-PC16 是一款完整的 Ascend 950 整机。P/D 分离按请求阶段分配同一机型的资源。EP/DP 决定一个并行组的规模，P:D 卡数比决定整个集群把多少卡分给各阶段。\u003c/strong>\u003c/p>"},
+  {"id": "figure-deployment", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 405\" role=\"img\" font-family=\"system-ui, sans-serif\">\n  \u003ctitle>Two sizing decisions on the same machine model\u003c/title>\n  \u003cdesc>A shared 950DT-PC16 machine model frames separate Prefill and Decode parallel groups. The card ratio below is a cluster-level quantity from the revenue reconstruction.\u003c/desc>\n  \u003crect width=\"720\" height=\"405\" fill=\"#FAFAF7\"/>\n  \u003crect x=\"26\" y=\"23\" width=\"668\" height=\"255\" rx=\"6\" fill=\"#F2F5F1\" stroke=\"#C0C9BE\"/>\n  \u003cg fill=\"#252521\">\n    \u003ctext x=\"46\" y=\"58\" font-size=\"21\" font-weight=\"650\">950DT-PC16\u003c/text>\n    \u003ctext x=\"46\" y=\"85\" font-size=\"14\" fill=\"#57574E\">One machine model, separate serving roles\u003c/text>\n    \u003crect x=\"46\" y=\"110\" width=\"297\" height=\"140\" rx=\"5\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n    \u003crect x=\"377\" y=\"110\" width=\"297\" height=\"140\" rx=\"5\" fill=\"#FAFAF7\" stroke=\"#A19B90\"/>\n    \u003ctext x=\"65\" y=\"144\" font-size=\"18\" font-weight=\"650\">Prefill\u003c/text>\n    \u003ctext x=\"396\" y=\"144\" font-size=\"18\" font-weight=\"650\">Decode\u003c/text>\n    \u003ctext x=\"65\" y=\"174\" font-size=\"14\" fill=\"#57574E\">Recommended parallel group\u003c/text>\n    \u003ctext x=\"396\" y=\"174\" font-size=\"14\" fill=\"#57574E\">Recommended parallel group\u003c/text>\n    \u003ctext x=\"65\" y=\"216\" font-size=\"21\" font-weight=\"650\">EP2–8 / DP2–8\u003c/text>\n    \u003ctext x=\"396\" y=\"216\" font-size=\"21\" font-weight=\"650\">EP64–128 / DP64–128\u003c/text>\n    \u003crect x=\"26\" y=\"306\" width=\"668\" height=\"75\" rx=\"5\" fill=\"#FAEADB\" stroke=\"#BA8466\"/>\n    \u003ctext x=\"46\" y=\"337\" font-size=\"16\" font-weight=\"650\">Cluster-wide P:D card ratio\u003c/text>\n    \u003ctext x=\"46\" y=\"361\" font-size=\"14\" fill=\"#57574E\">Assumption in the revenue reconstruction\u003c/text>\n    \u003ctext x=\"673\" y=\"350\" text-anchor=\"end\" font-size=\"23\" font-weight=\"650\" fill=\"#A54B22\">1.24 : 1\u003c/text>\n  \u003c/g>\n\u003c/svg>", "caption": "Figure 08: Two sizing decisions on the same machine model", "description": "上半图列出官方推荐的 P/D 并行组规模。下半图的 1.24:1 是收入复算采用的集群卡数比。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md", "sourceLabel": "部署 Q&A"},
+  {"id": "deployment-details", "bodyHTML": "\u003cp>\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md\">部署 Q&amp;A\u003c/a>建议 Prefill 用 EP2–8 / DP2–8，Decode 用 EP64–128 / DP64–128。官方离线 Sweep 则分别用 EP8、EP64 测这两个阶段。两次离线测试的并行规模说明每组有多大；按生产负载配卡时，还要根据输入长度、输出长度、命中率和 KV 交接耗时决定各阶段的资源量。\u003c/p>\n\u003cp>DeepSeek 披露的性能行使用 950DT-PC16 UBL128。950DT-PC16 的整机口径由作者确认。原表的 1.24:1 是生产集群的 P:D 卡数比。它不说明每台机器承担哪一阶段，也不能用来推导 UBL128 的物理拓扑和布线。\u003c/p>"},
+  {"id": "summary", "heading": "09. 用同配置 A/B 验证每一类收益", "bodyHTML": "\u003cp>如果将本次更新逐项写成 Changelog，读者很难理解各项技术之间的共同目标。前述源码可以归纳为四种不同的系统效率优化。\u003c/p>\n\u003cp>\u003cstrong>模型架构减少必须完成的计算，专用算子提高执行效率，内存与通信优化降低数据移动成本，异步调度和全局负载协调减少等待。\u003c/strong>\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>技术方向\u003c/th>\n\u003cth>已有基础或新变化\u003c/th>\n\u003cth>演进\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>Compute Less\u003c/td>\n\u003ctd>已有 CED/YOCO、KV Reuse、DSpark\u003c/td>\n\u003ctd>减少无效计算\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Compute Faster\u003c/td>\n\u003ctd>新增 Mega Gate/MHC、FP8 Output、FlashMLA\u003c/td>\n\u003ctd>扩大融合与低精度数据流\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Move Less / Faster\u003c/td>\n\u003ctd>HugePage、Buddy、UDMA、Batched Copy\u003c/td>\n\u003ctd>硬件感知的访存与传输\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Overlap / Coordinate\u003c/td>\n\u003ctd>Prefill ZOS、Sampling Graph、MTP DP Sync\u003c/td>\n\u003ctd>异步流水与全局协调\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>确定性推理与视觉编码优化也补足了生产能力。为了测这次更新带来的性能变化，可以从同一条请求扩展到一组固定负载。两版使用同一 checkpoint、硬件、P/D 配置、请求长度分布和缓存状态。先对比阶段用时，再跑完整服务，检查收益能否在同一延迟目标下转为实际完成的请求。\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>要验证的问题\u003c/th>\n\u003cth>优先记录的证据\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>融合算子是否减少中间读写和启动开销？\u003c/td>\n\u003ctd>Kernel 耗时、HBM 流量，以及同一阶段的端到端用时。\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>UDMA 是否降低专家重排对在线请求的影响？\u003c/td>\n\u003ctd>Weight Shuffle 耗时、每层 Dispatch/Combine 耗时，以及重排期间的 Decode 长尾。\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>流水是否真正缩短等待？\u003c/td>\n\u003ctd>CPU Launch Gap、设备空闲区间，以及同一负载的 TTFT 和 TPOT。\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>阶段收益能否穿过生产 P/D 边界？\u003c/td>\n\u003ctd>交接耗时、恢复正确性，以及同一 SLA 下的请求 Goodput。\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>这些对照说明本次更新还需要哪些实验。段落中提到的生产指标保留其原有披露和复算口径。\u003c/p>"},
+  {"id": "figure-summary", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 390\" role=\"img\" style=\"display:block;width:100%;height:auto;font-family:Inter,Segoe UI,sans-serif\">\u003ctitle>summary\u003c/title>\u003cdefs>\u003cmarker id=\"arr-summary\" markerUnits=\"userSpaceOnUse\" markerWidth=\"7\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M0 0L6 4L0 8\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.2\"/>\u003c/marker>\u003c/defs>\u003crect width=\"700\" height=\"390\" rx=\"5\" fill=\"#EEEDE4\"/>\u003crect x=\"22\" y=\"22\" width=\"656\" height=\"346\" rx=\"4\" fill=\"#F9F8F3\"/>\u003crect x=\"45\" y=\"55\" width=\"290\" height=\"70\" rx=\"4\" fill=\"#EDEDE4\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"190\" y=\"85\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Compute less\u003c/text>\u003ctext x=\"190\" y=\"105\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">CED / YOCO / KV reuse\u003c/text>\u003crect x=\"365\" y=\"55\" width=\"290\" height=\"70\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"510\" y=\"85\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Compute faster\u003c/text>\u003ctext x=\"510\" y=\"105\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Mega / FP8 / FlashMLA\u003c/text>\u003crect x=\"45\" y=\"150\" width=\"290\" height=\"70\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"190\" y=\"180\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Move less / faster\u003c/text>\u003ctext x=\"190\" y=\"200\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">UDMA / HugePage / Buddy\u003c/text>\u003crect x=\"365\" y=\"150\" width=\"290\" height=\"70\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"510\" y=\"180\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Overlap / coordinate\u003c/text>\u003ctext x=\"510\" y=\"200\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">ZOS / Graph / MTP DP\u003c/text>\u003cpath d=\"M190 220V253H510V220M350 253V276\" stroke=\"#99998F\" fill=\"none\" stroke-width=\"1.5\"/>\u003crect x=\"140\" y=\"276\" width=\"420\" height=\"64\" rx=\"4\" fill=\"#E5CDBC\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"350\" y=\"303\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Effective token output\u003c/text>\u003ctext x=\"350\" y=\"323\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Per accelerator-hour / SLA\u003c/text>\u003c/svg>", "caption": "Figure 09: Four system efficiency levers", "description": "已有模型机制负责减少计算；本次增量主要改善后三类系统效率。", "source": "https://github.com/deepseek-ai/DeepInfer/compare/a679bb86ce36e883a98a97733492b686e5b9a08e...700814822b63fd04b73146b7deb346380cd90351", "sourceLabel": "Source"},
+  {"id": "economics", "heading": "10. 同样的单卡 TPS，输入和输出长度会改变 P/D 瓶颈", "bodyHTML": "\u003cp>回到 950DT-PC16 的 26,030 Prefill TPS 和 7,409 Decode TPS。先用缓存命中、利用率、计价和 P:D 卡数复算披露的约 $17.6/card-hour。再固定设备吞吐，只改请求的输入或输出长度，看哪一侧先到容量上限。\u003c/p>\n\u003cp>\u003cstrong>单卡收入衡量设备产生的计费 Token 价值，而真实部署性价比还必须比较满足 SLA 的 Goodput 与包含存储、网络、电力等成本的 TCO。\u003c/strong>\u003c/p>\n\u003cp>设未缓存输入吞吐 Qp=26,030 tokens/s/card，命中率 h=0.972，Prefill 利用率 u=0.8。有效输入吞吐 Qeff=Qp/(1−h)=929,642.9 tokens/s/card（满载）。缓存复用放大有效吞吐约 35.7 倍，但没有改变 NPU 的物理算力。\u003ca href=\"https://n.sinaimg.cn/finance/crawl/434/w550h684/20261201/c120-49dfe00292f72c7e7838cf1da7530cbc.png\">公开表图\u003c/a>列出的闲时价格为：缓存输入 ph=0.02 元/百万 token、未缓存输入 pm=1 元/百万 token、输出 po=4 元/百万 token。80% 是复算采用的 Prefill 利用率假设。\u003c/p>\n\u003cp>\u003ccode>Rp = 3600 × u × Qp × (pm + h/(1−h) × ph) / 10^6\u003c/code>\u003c/p>\n\u003cp>\u003ccode>Rd = 3600 × Qd × po / 10^6\u003c/code>\u003c/p>\n\u003cp>\u003ccode>Rcard = (r × Rp + Rd) / (r + 1)\u003c/code>\u003c/p>\n\u003cp>代入 Qd=7,409、r=1.24，得到 Rp≈127.01 元/h、Rd≈106.69 元/h、Rcard≈117.94 元/h。SM100 采用 Qp=77,740、Qd=17,840、r=1，同口径复算得到约 318.12 元/卡小时。按复算采用的 6.7 元/USD 折算，两者分别约为 $17.6 和 $47.5，与\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md#L17\">官方 Q&amp;A\u003c/a>一致。这个数字是按闲时价格折算的收入，没有扣除成本，不能视为利润或 TCO。\u003c/p>"},
+  {"id": "figure-economics", "diagram": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 700 390\" role=\"img\" style=\"display:block;width:100%;height:auto;font-family:Inter,Segoe UI,sans-serif\">\u003ctitle>economics\u003c/title>\u003cdefs>\u003cmarker id=\"arr-economics\" markerUnits=\"userSpaceOnUse\" markerWidth=\"7\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\">\u003cpath d=\"M0 0L6 4L0 8\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.2\"/>\u003c/marker>\u003c/defs>\u003crect width=\"700\" height=\"390\" rx=\"5\" fill=\"#EEEDE4\"/>\u003crect x=\"22\" y=\"22\" width=\"656\" height=\"346\" rx=\"4\" fill=\"#F9F8F3\"/>\u003crect x=\"45\" y=\"40\" width=\"290\" height=\"64\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"190\" y=\"67\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Prefill 26,030 TPS\u003c/text>\u003ctext x=\"190\" y=\"87\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">97.2% hit · 80% load\u003c/text>\u003crect x=\"365\" y=\"40\" width=\"290\" height=\"64\" rx=\"4\" fill=\"#DDE5E9\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"510\" y=\"67\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">Decode 7,409 TPS\u003c/text>\u003ctext x=\"510\" y=\"87\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Output price ¥4 / M\u003c/text>\u003cpath d=\"M190 104L190 144\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.5\" marker-end=\"url(#arr-economics)\"/>\u003cpath d=\"M510 104L510 144\" fill=\"none\" stroke=\"#99998F\" stroke-width=\"1.5\" marker-end=\"url(#arr-economics)\"/>\u003crect x=\"45\" y=\"144\" width=\"290\" height=\"62\" rx=\"4\" fill=\"#DCE5D8\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"190\" y=\"170\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">¥127.01 / hour\u003c/text>\u003ctext x=\"190\" y=\"190\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Input revenue per P card\u003c/text>\u003crect x=\"365\" y=\"144\" width=\"290\" height=\"62\" rx=\"4\" fill=\"#DDE5E9\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"510\" y=\"170\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">¥106.69 / hour\u003c/text>\u003ctext x=\"510\" y=\"190\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Output revenue per D card\u003c/text>\u003cpath d=\"M190 206V233H510V206M350 233V266\" stroke=\"#99998F\" fill=\"none\" stroke-width=\"1.5\"/>\u003ctext x=\"350\" y=\"253\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">P:D = 1.24:1\u003c/text>\u003crect x=\"140\" y=\"266\" width=\"420\" height=\"66\" rx=\"4\" fill=\"#E5CDBC\" stroke=\"#99998F\" stroke-width=\"1\"/>\u003ctext x=\"350\" y=\"294\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"600\" fill=\"#41413B\">¥117.94 ≈ $17.6\u003c/text>\u003ctext x=\"350\" y=\"314\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Average revenue / card / hour\u003c/text>\u003ctext x=\"350\" y=\"353\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"400\" fill=\"#41413B\">Revenue ≠ profit; TCO is not disclosed\u003c/text>\u003c/svg>", "caption": "Figure 10: From throughput to revenue", "description": "图把 P、D 单卡小时收入按卡数加权。闲时价格来自公开表图，Prefill 利用率是复算假设。最终美元收入可在部署 Q&A 核对。", "source": "https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/inference_deployment_qa.md", "sourceLabel": "部署 Q&A"},
+  {"id": "economics-details", "bodyHTML": "\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>比较指标\u003c/th>\n\u003cth>950DT-PC16\u003c/th>\n\u003cth>SM100\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>未缓存 Prefill 吞吐\u003c/td>\n\u003ctd>26.03K\u003c/td>\n\u003ctd>77.74K\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>Decode 吞吐\u003c/td>\n\u003ctd>7.409K\u003c/td>\n\u003ctd>17.84K\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>单用户输出速度\u003c/td>\n\u003ctd>137.9\u003c/td>\n\u003ctd>238.9\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>复算单卡小时收入\u003c/td>\n\u003ctd>约 117.94 元\u003c/td>\n\u003ctd>约 318.12 元\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>950DT-PC16 的单卡收入约为 SM100 的 37.1%。如果 SLA、负载结构和收入均可比较，当 950DT-PC16 的每卡小时综合成本低于 SM100 的约 37.1% 时，收入/成本比可能占优；这一阈值并不是采购价格或利润率。TCO 应计入设备折旧、电力、网络、KV 存储、机房和运维。\u003c/p>\n\u003cp>真实集群还受 P/D 供需约束。若每请求平均输入 L、输出 O，稳态请求率不能超过 min(Np×u×Qp/((1−h)×L), Nd×Qd/O)。供需模型按两侧共同可服务的请求率估算收入。HTML 提供两组可切换的示例，沿用开头 128K token 的输入规模。先预测哪一侧先满，再切换检查。两组场景均为教学假设。\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>950DT-PC16 演示场景\u003c/th>\n\u003cth>输入 / 输出 Token\u003c/th>\n\u003cth>先到容量上限\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>长输入、短输出\u003c/td>\n\u003ctd>131,072 / 256\u003c/td>\n\u003ctd>Prefill\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>相同输入、更长输出\u003c/td>\n\u003ctd>131,072 / 2,048\u003c/td>\n\u003ctd>Decode\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>\u003cstrong>WhyJ 分析\u003c/strong>　真正接手这条长请求时，我会先复跑 4K token 后缀的阶段基线，再把它接入独立 P/D，记录首 Token、跨实例 KV 交接和后续输出速度。最后改变输入输出比例，观察满足同一 SLA 的吞吐能否保持。这样才能把 1201 的代码改动和同一机型上的 P/D 配卡决定接起来。\u003c/p>"},
+  {"id": "economics-calculator", "bodyHTML": "\u003cdiv class=\"econ-model\">\n  \u003ch3>哪一侧先到容量上限？\u003c/h3>\n  \u003cp>先预测瓶颈，再切换场景。两组预设都使用 950DT-PC16、128K token 输入、97.2% 缓存命中率和 1.24:1 的 P:D 卡数比，只改变输出长度。\u003c/p>\n  \u003cdiv class=\"econ-presets\" role=\"group\" aria-label=\"输出长度场景\">\n    \u003cbutton type=\"button\" data-output=\"256\" aria-pressed=\"true\">短输出 · 256\u003c/button>\n    \u003cbutton type=\"button\" data-output=\"2048\" aria-pressed=\"false\">长输出 · 2,048\u003c/button>\n  \u003c/div>\n  \u003cdiv class=\"econ-capacity\" aria-label=\"P/D 两侧容量，单位为请求每秒每集群卡\">\n    \u003cdiv class=\"econ-track\" data-stage=\"prefill\">\u003cb>Prefill\u003c/b>\u003cspan class=\"econ-bar\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"econ-rate\">\u003c/span>\u003c/div>\n    \u003cdiv class=\"econ-track\" data-stage=\"decode\">\u003cb>Decode\u003c/b>\u003cspan class=\"econ-bar\" aria-hidden=\"true\">\u003c/span>\u003cspan class=\"econ-rate\">\u003c/span>\u003c/div>\n  \u003c/div>\n  \u003coutput class=\"econ-results\" aria-live=\"polite\">\u003c/output>\n  \u003cdetails>\n    \u003csummary>调整平台、缓存和其他假设\u003c/summary>\n    \u003cdiv class=\"econ-inputs\">\n      \u003clabel>平台 \u003cselect data-k=\"platform\">\u003coption value=\"950\">950DT-PC16\u003c/option>\u003coption value=\"sm\">SM100\u003c/option>\u003c/select>\u003c/label>\n      \u003clabel>缓存命中率 (%) \u003cinput data-k=\"hit\" type=\"number\" min=\"0\" max=\"99\" step=\"0.1\" value=\"97.2\">\u003c/label>\n      \u003clabel>Prefill 利用率 (%) \u003cinput data-k=\"util\" type=\"number\" min=\"1\" max=\"100\" value=\"80\">\u003c/label>\n      \u003clabel>P:D 卡数比 \u003cinput data-k=\"ratio\" type=\"number\" min=\"0.05\" max=\"10\" step=\"0.01\" value=\"1.24\">\u003c/label>\n      \u003clabel>输入 Token / 请求 \u003cinput data-k=\"input\" type=\"number\" min=\"1\" value=\"131072\">\u003c/label>\n      \u003clabel>输出 Token / 请求 \u003cinput data-k=\"output\" type=\"number\" min=\"1\" value=\"256\">\u003c/label>\n      \u003clabel>假设成本 (元 / 卡小时) \u003cinput data-k=\"cost\" type=\"number\" min=\"0\" step=\"0.01\" value=\"60\">\u003c/label>\n    \u003c/div>\n  \u003c/details>\n  \u003cp class=\"econ-note\">两组预设的条形共用量尺，单位为请求/s/集群卡。成本 60 元和请求长度用于演示。模型假设设备吞吐不随规模变化，省略网络、存储和流量波动。\u003c/p>\n\u003c/div>"},
+  {"id": "appendix", "heading": "附录：复现与待核验问题", "bodyHTML": "\u003cp>官方 Sweep 命令（先设置分布式启动环境、可见设备、模型路径和 CANN 9.3）：\u003c/p>\n\u003cp>\u003ccode>DEEPINFER_OVERRIDE_NUM_EXTRA_EXPERTS=32 bash examples/sweep/run_sweep.sh prefill npu-prefill-128k 131072 --sweep_values 2048 4096 8192 16384 32768 --ep 8 --cp 1 --non_cached_tokens 4096 --decode_num_requests 64\u003c/code>\u003c/p>\n\u003cp>\u003ccode>DEEPINFER_OVERRIDE_NUM_EXTRA_EXPERTS=64 bash examples/sweep/run_sweep.sh decode npu-decode-128k 131072 3 0.75 --sweep_values 8 16 32 64 128 256 --ep 64 --cp 1 --yoco_clip 0 --prefill_batch_size 32768\u003c/code>\u003c/p>\n\u003cdiv class=\"table-scroll\">\u003ctable>\n\u003cthead>\n\u003ctr>\n\u003cth>待核验\u003c/th>\n\u003cth>建议证据\u003c/th>\n\u003c/tr>\n\u003c/thead>\n\u003ctbody>\n\u003ctr>\n\u003ctd>UBL128 的物理拓扑和布线\u003c/td>\n\u003ctd>正式机型资料、线上配置\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>线上采样与统计细节\u003c/td>\n\u003ctd>请求筛选、聚合与分位数口径\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>CANN 9.3 独立收益\u003c/td>\n\u003ctd>官方 release notes、固定库版本实验\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>1201 的增量 TPS\u003c/td>\n\u003ctd>父版本与当前版本同配置曲线\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>具体 Kernel 与 UDMA 收益\u003c/td>\n\u003ctd>msprof Trace、逐项消融\u003c/td>\n\u003c/tr>\n\u003ctr>\n\u003ctd>真实经济性\u003c/td>\n\u003ctd>采购、折旧、能耗、网络、存储、SLA Goodput\u003c/td>\n\u003c/tr>\n\u003c/tbody>\n\u003c/table>\u003c/div>\n\u003cp>本文未执行 NPU/GPU 真机测试；所有新绘制技术图均为源码机制示意，非实测时间线。原始官方离线曲线可分别查看 \u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/images/prefill_pareto_ascend.png\">Ascend Prefill\u003c/a>、\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/images/decode_pareto_ascend.png\">Ascend Decode\u003c/a>、\u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/images/prefill_pareto.png\">SM100 Prefill\u003c/a> 和 \u003ca href=\"https://github.com/deepseek-ai/DeepInfer/blob/700814822b63fd04b73146b7deb346380cd90351/doc/images/decode_pareto.png\">SM100 Decode\u003c/a>。\u003c/p>"}
+];
+
+var SERIF = "'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif";
+var SANS = "'Inter', 'Microsoft YaHei', 'Segoe UI', sans-serif";
+
+// 标题自适应：二分搜索最大字号，限制在 maxLines 行内
+function fitTitle(text, maxWidth, maxLines) {
+  var lo = 24, hi = 56, best = lo;
+  var minTitle = prepareWithSegments(text, '700 ' + lo + 'px ' + SERIF);
+  var bestLines = layoutWithLines(minTitle, maxWidth, Math.round(lo * 1.15)).lines;
+  while (lo <= hi) {
+    var size = Math.floor((lo + hi) / 2);
+    var font = '700 ' + size + 'px ' + SERIF;
+    var lh = Math.round(size * 1.15);
+    var p = prepareWithSegments(text, font);
+    var result = layoutWithLines(p, maxWidth, lh);
+    if (result.lineCount <= maxLines) {
+      best = size;
+      bestLines = result.lines;
+      lo = size + 1;
+    } else {
+      hi = size - 1;
+    }
+  }
+  return { size: best, lineHeight: Math.round(best * 1.15), lines: bestLines };
+}
+
+// ═══════════════════════════════════════
+// ④ 渲染
+// ═══════════════════════════════════════
+var titleWrap = document.getElementById('title-wrap');
+var leadWrap = document.getElementById('lead-wrap');
+var sectionsWrap = document.getElementById('sections-wrap');
+
+
+
+// Resolve chapter IDs once so the navigation survives a layout re-render.
+const reservedSectionIds = new Set(SECTIONS.map(section => section.id).filter(Boolean));
+const sectionIds = SECTIONS.map((section, index) => {
+  if (section.id) return section.id;
+  if (!section.heading || section.diagram || section.image) return '';
+  let id = 'section-' + (index + 1);
+  while (reservedSectionIds.has(id)) id += '-heading';
+  reservedSectionIds.add(id);
+  return id;
+});
+
+function figureZoom(figure, trigger) {
+  const label = figure.lang === 'en' || document.documentElement.lang.startsWith('en')
+    ? ['Zoom figure', 'Close figure']
+    : ['放大图片', '关闭图片'];
+  const description = trigger.getAttribute('aria-label') ||
+    trigger.querySelector('[aria-label]')?.getAttribute('aria-label') || trigger.alt || '';
+
+  function toggle(visible) {
+    figure.classList.toggle('zoomed', visible);
+    trigger.setAttribute('aria-expanded', String(visible));
+    trigger.setAttribute('aria-label', [label[Number(visible)], description].filter(Boolean).join(' · '));
+  }
+
+  trigger.classList.add('figure-zoom-target');
+  trigger.tabIndex = 0;
+  trigger.setAttribute('role', 'button');
+  toggle(false);
+  trigger.addEventListener('click', event => {
+    const selection = window.getSelection();
+    if (event.target.closest('a, button, input, select, textarea, summary') ||
+        (selection && !selection.isCollapsed && trigger.contains(selection.anchorNode))) return;
+    event.stopPropagation();
+    document.querySelectorAll('.figure-block.zoomed').forEach(other => {
+      if (other !== figure) other.dispatchEvent(new Event('close-figure'));
+    });
+    toggle(!figure.classList.contains('zoomed'));
+  });
+  trigger.addEventListener('keydown', event => {
+    if (event.target === trigger && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      trigger.click();
+    }
+  });
+  figure.addEventListener('close-figure', () => toggle(false));
+  figure.addEventListener('click', event => {
+    if (event.target === figure) toggle(false);
+  });
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    document.querySelectorAll('.figure-block.zoomed').forEach(figure => figure.dispatchEvent(new Event('close-figure')));
+  }
+});
+
+function render() {
+  var pageW = titleWrap.clientWidth;
+
+  // ---- Title: pretext 自适应字号 ----
+  var title = fitTitle(TITLE, pageW, 3);
+  titleWrap.innerHTML = '';
+  for (var i = 0; i < title.lines.length; i++) {
+    var el = document.createElement('span');
+    el.className = 'title-line';
+    el.textContent = title.lines[i].text;
+    el.style.fontSize = title.size + 'px';
+    el.style.lineHeight = title.lineHeight + 'px';
+    titleWrap.appendChild(el);
+  }
+
+  // ---- Lead: pretext 测量行数，CSS 正常渲染 ----
+  var leadFont = '500 15.5px ' + SANS;
+  var leadLH = 26;
+  var leadP = prepareWithSegments(LEAD, leadFont);
+  var leadResult = layoutWithLines(leadP, pageW, leadLH);
+
+  leadWrap.innerHTML = '';
+  leadWrap.className = 'lead-block';
+  for (var i = 0; i < leadResult.lines.length; i++) {
+    var span = document.createElement('span');
+    span.textContent = leadResult.lines[i].text;
+    leadWrap.appendChild(span);
+    if (i < leadResult.lines.length - 1) {
+      leadWrap.appendChild(document.createTextNode(' '));
+    }
+  }
+  // 用 pretext 测量的行数设置精确高度，避免 CLS
+  leadWrap.style.height = leadResult.lineCount * leadLH + 'px';
+
+  // ---- Sections: pretext 测量，CSS 渲染 ----
+  const economicsOptionsOpen = sectionsWrap.querySelector('.econ-model details')?.open ?? false;
+  sectionsWrap.innerHTML = '';
+
+  for (var si = 0; si < SECTIONS.length; si++) {
+    var s = SECTIONS[si];
+
+    // figure section
+    if (s.diagram || s.image) {
+      var figSec = document.createElement('div');
+      figSec.className = 'section';
+      if (s.id) figSec.id = s.id;
+      var figBlock = document.createElement('figure');
+      figBlock.className = 'figure-block';
+      var zoomTarget;
+      if (s.diagram) {
+        figBlock.setAttribute('data-native', '');
+        zoomTarget = document.createElement('div');
+        zoomTarget.className = 'figure-content';
+        zoomTarget.innerHTML = s.diagram;
+        figBlock.appendChild(zoomTarget);
+      } else {
+        var img = document.createElement('img');
+        img.src = s.image;
+        img.alt = s.alt || s.description || s.caption || '';
+        (function(block, imgEl, promptText, captionText) {
+          imgEl.onerror = function() {
+            imgEl.style.display = 'none';
+            var ph = document.createElement('div');
+            ph.className = 'figure-placeholder';
+            ph.innerHTML = '<div class="figure-placeholder-icon">&#9634;</div>' +
+              '<div class="figure-placeholder-label">待生成插图</div>' +
+              (promptText ? '<div class="figure-placeholder-prompt">' + promptText.replace(/</g,'&lt;') + '</div>' : '');
+            block.insertBefore(ph, block.firstChild);
+          };
+        })(figBlock, img, s.prompt, s.caption);
+        figBlock.appendChild(img);
+        zoomTarget = img;
+      }
+      if (s.caption) {
+        const caption = document.createElement('figcaption');
+        caption.className = 'figure-caption';
+        const title = document.createElement('strong');
+        title.lang = 'en';
+        title.textContent = s.caption;
+        caption.appendChild(title);
+        if (s.description || s.source) {
+          const detail = document.createElement('p');
+          detail.textContent = s.description || '';
+          if (s.source) {
+            if (s.description) detail.append(' ');
+            const source = document.createElement('a');
+            source.href = s.source;
+            source.textContent = s.sourceLabel || 'Source';
+            detail.appendChild(source);
+          }
+          caption.appendChild(detail);
+        }
+        figBlock.appendChild(caption);
+      }
+      if (s.prompt) {
+        var promptEl = document.createElement('div');
+        promptEl.className = 'figure-prompt-vis';
+        promptEl.textContent = s.prompt;
+        figBlock.appendChild(promptEl);
+        figBlock.setAttribute('data-prompt', s.prompt);
+      }
+      figSec.appendChild(figBlock);
+      sectionsWrap.appendChild(figSec);
+      figureZoom(figBlock, zoomTarget);
+      continue;
+    }
+
+    var sec = document.createElement('div');
+    sec.className = 'section';
+    if (sectionIds[si]) sec.id = sectionIds[si];
+    if (s.heading) sec.tabIndex = -1;
+
+    if (s.heading) {
+      var hEl = document.createElement('h2');
+      hEl.className = 'section-h';
+      hEl.textContent = s.heading;
+      sec.appendChild(hEl);
+    }
+
+    // callout (if any)
+    if (s.callout) {
+      var cEl = document.createElement('div');
+      cEl.className = 'callout';
+      cEl.textContent = s.callout;
+      sec.appendChild(cEl);
+    }
+
+    // body
+    var bEl = document.createElement('div');
+    bEl.className = 'section-body';
+    if (s.bodyHTML) {
+      bEl.innerHTML = s.bodyHTML;
+    } else {
+      bEl.textContent = s.body;
+      var bFont = '400 17px ' + SERIF;
+      var bP = prepareWithSegments(s.body, bFont);
+      var bResult = layoutWithLines(bP, pageW, 30);
+      bEl.style.height = bResult.lineCount * 30 + 'px';
+    }
+    sec.appendChild(bEl);
+
+    sectionsWrap.appendChild(sec);
+  }
+  initEconomics(economicsOptionsOpen);
+}
+
+const scenarioDefaults = { platform: '950', hit: 97.2, util: 80, ratio: 1.24, input: 131072, output: 256, cost: 60 };
+const scenario = { ...scenarioDefaults };
+
+function initEconomics(optionsOpen) {
+  const model = document.querySelector('.econ-model');
+  model.querySelector('details').open = optionsOpen;
+  const controls = [...model.querySelectorAll('[data-k]')];
+  const presets = [...model.querySelectorAll('[data-output]')];
+  const result = model.querySelector('.econ-results');
+
+  function draw() {
+    for (const control of controls) {
+      if (control !== document.activeElement) control.value = scenario[control.dataset.k];
+    }
+    for (const button of presets) {
+      const matches = Number(button.dataset.output) === scenario.output &&
+        Object.keys(scenarioDefaults).every(key => key === 'output' || scenario[key] === scenarioDefaults[key]);
+      button.setAttribute('aria-pressed', String(matches));
+    }
+
+    const hit = scenario.hit / 100;
+    const utilization = scenario.util / 100;
+    const [prefillTps, decodeTps] = scenario.platform === '950' ? [26030, 7409] : [77740, 17840];
+    const cardRatio = scenario.ratio;
+    const totalCards = cardRatio + 1;
+    const prefillCapacity = cardRatio * prefillTps * utilization / ((1 - hit) * scenario.input * totalCards);
+    const decodeCapacity = decodeTps / (scenario.output * totalCards);
+    const shortOutputCapacity = decodeTps / (scenarioDefaults.output * totalCards);
+    const scale = Math.max(prefillCapacity, decodeCapacity, shortOutputCapacity);
+    const rate = Math.min(prefillCapacity, decodeCapacity);
+    const nearBalance = Math.abs(prefillCapacity - decodeCapacity) / Math.max(prefillCapacity, decodeCapacity) < 0.01;
+
+    for (const [stage, capacity] of [['prefill', prefillCapacity], ['decode', decodeCapacity]]) {
+      const track = model.querySelector('[data-stage="' + stage + '"]');
+      track.dataset.limit = String(nearBalance || capacity === rate);
+      track.querySelector('.econ-bar').style.setProperty('--fraction', (100 * capacity / scale) + '%');
+      track.querySelector('.econ-rate').textContent = capacity.toFixed(2);
+    }
+
+    const uncachedPrice = 1;
+    const cachedPrice = 0.02;
+    const outputPrice = 4;
+    const inputPrice = (1 - hit) * uncachedPrice + hit * cachedPrice;
+    const inputRevenue = 3600 * utilization * prefillTps * inputPrice / (1e6 * (1 - hit));
+    const outputRevenue = 3600 * decodeTps * outputPrice / 1e6;
+    const disclosedMethodRevenue = (cardRatio * inputRevenue + outputRevenue) / totalCards;
+    const balancedRevenue = rate * 3600 * (scenario.input * inputPrice + scenario.output * outputPrice) / 1e6;
+    const limit = nearBalance ? '两侧接近均衡' : prefillCapacity < decodeCapacity ? 'Prefill 先满' : 'Decode 先满';
+    result.textContent = [
+      limit + ' · 可服务请求率 ' + rate.toFixed(2) + ' 请求/s/集群卡',
+      '披露口径复算 ¥' + disclosedMethodRevenue.toFixed(2) + ' / 卡小时',
+      '按请求供需估算 ¥' + balancedRevenue.toFixed(2) + ' / 卡小时',
+      '扣除假设成本 ¥' + (balancedRevenue - scenario.cost).toFixed(2) + ' / 卡小时',
+    ].join('\n');
+  }
+
+  for (const control of controls) {
+    control.addEventListener('input', () => {
+      if (!control.value || !control.validity.valid) return;
+      const key = control.dataset.k;
+      scenario[key] = key === 'platform' ? control.value : control.valueAsNumber;
+      if (key === 'platform') scenario.ratio = scenario.platform === '950' ? 1.24 : 1;
+      draw();
+    });
+    control.addEventListener('blur', () => { control.value = scenario[control.dataset.k]; });
+  }
+  for (const button of presets) {
+    button.addEventListener('click', () => {
+      Object.assign(scenario, scenarioDefaults, { output: Number(button.dataset.output) });
+      draw();
+    });
+  }
+  draw();
+}
+
+function initArticleToc() {
+  const nav = document.querySelector('.article-toc');
+  const list = nav.querySelector('.toc-list');
+  const toggle = nav.querySelector('.toc-toggle');
+  const preview = nav.querySelector('.toc-preview');
+  const label = document.documentElement.lang.toLowerCase().startsWith('en') ? 'Contents' : '目录';
+  nav.setAttribute('aria-label', label);
+  nav.querySelector('.toc-heading').textContent = label;
+  nav.querySelector('.toc-toggle-label').textContent = label;
+
+  const chapters = new Map();
+  SECTIONS.forEach((section, index) => {
+    if (!section.heading || section.diagram || section.image) return;
+    const id = sectionIds[index];
+    const link = document.createElement('a');
+    link.href = '#' + encodeURIComponent(id);
+    link.textContent = section.tocLabel || section.heading;
+    const item = document.createElement('li');
+    if (section.tocBreak && chapters.size) item.className = 'toc-break';
+    item.append(link);
+    list.append(item);
+    chapters.set(id, link);
+  });
+  if (!chapters.size) return;
+  nav.hidden = false;
+
+  let activeLink;
+  let frame = 0;
+  let fragmentScrollY;
+
+  function setCurrent(link) {
+    if (activeLink === link) return;
+    activeLink?.removeAttribute('aria-current');
+    activeLink = link;
+    link.setAttribute('aria-current', 'location');
+    preview.textContent = link.textContent;
+    if (list.clientHeight && list.scrollHeight > list.clientHeight) {
+      const bounds = list.getBoundingClientRect();
+      const target = link.getBoundingClientRect();
+      if (target.top < bounds.top) list.scrollTop += target.top - bounds.top;
+      if (target.bottom > bounds.bottom) list.scrollTop += target.bottom - bounds.bottom;
+    }
+  }
+
+  function updateCurrent() {
+    frame = 0;
+    // A short article can keep the selected heading below the reading line.
+    if (fragmentScrollY === window.scrollY) return;
+    fragmentScrollY = undefined;
+    const readingLine = Math.min(148, Math.max(88, window.innerHeight * 0.22));
+    let current = chapters.values().next().value;
+    for (const [id, link] of chapters) {
+      const section = document.getElementById(id);
+      if (section && section.getBoundingClientRect().top > readingLine) break;
+      current = link;
+    }
+    setCurrent(current);
+  }
+
+  function selectFragment() {
+    for (const [id, link] of chapters) {
+      if (link.hash !== location.hash) continue;
+      document.getElementById(id)?.scrollIntoView();
+      fragmentScrollY = window.scrollY;
+      setCurrent(link);
+      return true;
+    }
+    return false;
+  }
+
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+  list.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    toggle.setAttribute('aria-expanded', 'false');
+    setCurrent(link);
+    if (link.hash === location.hash) requestAnimationFrame(selectFragment);
+  });
+  nav.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.focus();
+  });
+  window.addEventListener('scroll', () => {
+    if (!frame) frame = requestAnimationFrame(updateCurrent);
+  }, { passive: true });
+  window.addEventListener('hashchange', () => {
+    if (!selectFragment()) updateCurrent();
+  });
+  if (!selectFragment()) updateCurrent();
+}
+
+// ═══════════════════════════════════════
+// ⑤ 启动
+// ═══════════════════════════════════════
+document.title = TITLE;
+document.getElementById('article-meta').textContent = META;
+await document.fonts.ready;
+render();
+initArticleToc();
+
+var resizeTimer = 0;
+window.addEventListener('resize', function() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(render, 100);
+});
+
+// A brief ripple acknowledges a click on the reading surface.
+{
+  const ripple = document.getElementById('reading-ripple');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const interactive = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable], .figure-block';
+  let animation;
+
+  document.addEventListener('click', (event) => {
+    if (reducedMotion.matches || !event.detail || event.defaultPrevented ||
+        event.target.closest(interactive) || getSelection()?.isCollapsed === false) return;
+
+    animation?.cancel();
+    ripple.style.left = event.clientX + 'px';
+    ripple.style.top = event.clientY + 'px';
+    ripple.hidden = false;
+    const current = ripple.animate([
+      { transform: 'translate(-50%, -50%) scale(.18)', opacity: .88 },
+      { transform: 'translate(-50%, -50%) scale(.63)', opacity: .68, offset: .36 },
+      { transform: 'translate(-50%, -50%) scale(1.08)', opacity: 0 },
+    ], { duration: 560, easing: 'cubic-bezier(.17, .65, .32, 1)' });
+    animation = current;
+    current.onfinish = () => {
+      if (animation === current) ripple.hidden = true;
+    };
+  });
+}
+</script>
+</body>
+</html>

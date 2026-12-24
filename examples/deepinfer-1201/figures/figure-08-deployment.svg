@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" font-family="system-ui, sans-serif">
+  <title>Two sizing decisions on the same machine model</title>
+  <desc>A shared 950DT-PC16 machine model frames separate Prefill and Decode parallel groups. The card ratio below is a cluster-level quantity from the revenue reconstruction.</desc>
+  <rect width="720" height="405" fill="#FAFAF7"/>
+  <rect x="26" y="23" width="668" height="255" rx="6" fill="#F2F5F1" stroke="#C0C9BE"/>
+  <g fill="#252521">
+    <text x="46" y="58" font-size="21" font-weight="650">950DT-PC16</text>
+    <text x="46" y="85" font-size="14" fill="#57574E">One machine model, separate serving roles</text>
+    <rect x="46" y="110" width="297" height="140" rx="5" fill="#FAFAF7" stroke="#A19B90"/>
+    <rect x="377" y="110" width="297" height="140" rx="5" fill="#FAFAF7" stroke="#A19B90"/>
+    <text x="65" y="144" font-size="18" font-weight="650">Prefill</text>
+    <text x="396" y="144" font-size="18" font-weight="650">Decode</text>
+    <text x="65" y="174" font-size="14" fill="#57574E">Recommended parallel group</text>
+    <text x="396" y="174" font-size="14" fill="#57574E">Recommended parallel group</text>
+    <text x="65" y="216" font-size="21" font-weight="650">EP2–8 / DP2–8</text>
+    <text x="396" y="216" font-size="21" font-weight="650">EP64–128 / DP64–128</text>
+    <rect x="26" y="306" width="668" height="75" rx="5" fill="#FAEADB" stroke="#BA8466"/>
+    <text x="46" y="337" font-size="16" font-weight="650">Cluster-wide P:D card ratio</text>
+    <text x="46" y="361" font-size="14" fill="#57574E">Assumption in the revenue reconstruction</text>
+    <text x="673" y="350" text-anchor="end" font-size="23" font-weight="650" fill="#A54B22">1.24 : 1</text>
+  </g>
+</svg>
