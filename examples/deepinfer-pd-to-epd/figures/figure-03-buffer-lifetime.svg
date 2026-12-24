@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2180" height="875" viewBox="0 0 2180 875" role="img" aria-labelledby="title desc">
+  <title id="title">When the E source tensor and P receive slice can be released</title>
+  <desc id="desc">E may release its source tensor and registration after the Write settles and its source references reach zero. P may return the receive slice to the EC Arena after the remote Write settles, the final device access settles, and the request references reach zero. If access is still unconfirmed after cancellation or timeout, the owner quarantines the affected memory, keeps any registration, and reapplies its release conditions once access termination is confirmed.</desc>
+  <defs>
+    <marker id="arrow-tip" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="11" refY="6" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#8D8D83" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <!-- RFC figure typography at viewBox width 2180: role 30/600, node 26/600, compact 21/600, edge 25/400, sub 23/400, small 21/400. -->
+    <style>
+      text{font-family:Inter,Arial,"Helvetica Neue",sans-serif;fill:#292A27;text-anchor:middle}
+      .role{font-size:30px;font-weight:600;letter-spacing:.2px;text-anchor:start}
+      .node{font-size:26px;font-weight:600}
+      .sub{font-size:23px;fill:#585951}
+      .encoder{fill:#FBF4ED;stroke:#D6B18F;stroke-width:1.5}
+      .prefill{fill:#F1F7F5;stroke:#9ABCB3;stroke-width:1.5}
+      .exception{fill:#F5F4EC;stroke:#AEADA2;stroke-width:1.5;stroke-dasharray:7 6}
+      .box{fill:#FCFBF7;stroke:#BAB9AE;stroke-width:1.5}
+      .gate{fill:#F0EFE6;stroke:#AEADA2;stroke-width:1.5}
+      .control{fill:none;stroke:#8D8D83;stroke-width:2.3;marker-end:url(#arrow-tip)}
+    </style>
+  </defs>
+
+  <rect width="2180" height="875" fill="#EEEDE4"/>
+  <rect x="40" y="35" width="2100" height="805" rx="4" fill="#F9F8F3" stroke="#D1D0C6" stroke-width="1.4"/>
+
+  <!-- E retains its request-owned tensor until the transport and references settle. -->
+  <rect x="76" y="69" width="2028" height="233" rx="4" class="encoder"/>
+  <text x="116" y="120" class="role">Encoder · E</text>
+  <rect id="e-source" x="116" y="144" width="500" height="130" rx="3" class="box"/>
+  <text x="366" y="201" class="node">Retain source Tensor</text>
+  <text x="366" y="236" class="sub">Register if required</text>
+  <rect id="e-gate" x="766" y="144" width="648" height="130" rx="3" class="gate"/>
+  <text x="1090" y="178" class="node">Both conditions met</text>
+  <text x="1090" y="213" class="sub">Write settled</text>
+  <text x="1090" y="246" class="sub">Source references = 0</text>
+  <rect id="e-release" x="1564" y="144" width="500" height="130" rx="3" class="box"/>
+  <text x="1814" y="201" class="node">Release source Tensor</text>
+  <text x="1814" y="236" class="sub">Unregister if registered</text>
+  <path d="M616 209 H766" class="control"/>
+  <path d="M1414 209 H1564" class="control"/>
+
+  <!-- P owns the slice through incoming Write and the last local device access. -->
+  <rect x="76" y="334" width="2028" height="265" rx="4" class="prefill"/>
+  <text x="116" y="385" class="role">Prefill · P</text>
+  <rect id="p-slice" x="116" y="410" width="500" height="161" rx="3" class="box"/>
+  <text x="366" y="482" class="node">Hold granted Slice</text>
+  <text x="366" y="517" class="sub">Prefill / recompute holds references</text>
+  <rect id="p-gate" x="766" y="410" width="648" height="161" rx="3" class="gate"/>
+  <text x="1090" y="444" class="node">All three conditions met</text>
+  <text x="1090" y="480" class="sub">Remote Write settled</text>
+  <text x="1090" y="513" class="sub">Last device access settled</text>
+  <text x="1090" y="546" class="sub">Request references = 0</text>
+  <rect id="p-release" x="1564" y="410" width="500" height="161" rx="3" class="box"/>
+  <text x="1814" y="499" class="node">Return Slice to EC Arena</text>
+  <path d="M616 490.5 H766" class="control"/>
+  <path d="M1414 490.5 H1564" class="control"/>
+
+  <!-- The exception lane applies to either owner; it cannot bypass the gates. -->
+  <rect x="76" y="631" width="2028" height="177" rx="4" class="exception"/>
+  <text x="116" y="681" class="role">Cancellation or timeout · E and P</text>
+  <rect id="unconfirmed" x="116" y="700" width="500" height="80" rx="3" class="box"/>
+  <text x="366" y="748" class="node">Access may still be in flight</text>
+  <rect id="quarantine" x="766" y="700" width="648" height="80" rx="3" class="gate"/>
+  <text x="1090" y="732" class="node">Quarantine memory</text>
+  <text x="1090" y="762" class="sub">Keep any active registration</text>
+  <rect id="recheck" x="1564" y="700" width="500" height="80" rx="3" class="box"/>
+  <text x="1814" y="732" class="node">Recheck release conditions</text>
+  <text x="1814" y="762" class="sub">After access termination is confirmed</text>
+  <path d="M616 740 H766" class="control"/>
+  <path d="M1414 740 H1564" class="control"/>
+</svg>

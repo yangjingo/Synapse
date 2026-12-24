@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2180" height="1510" viewBox="0 0 2180 1510" role="img" aria-labelledby="title desc">
+  <title id="title">Router orchestration and direct E/P embedding transfer</title>
+  <desc id="desc">TwoStagePDRouter selects P, then EncoderStage calls E with the selected P EC address. VisionModelRunner builds the full image span. E's ECConnectorWorker reserves a receive slice, writes the embedding to P's EC Arena with Mooncake TransferEngine, and reports completion. P validates the write and routes Ready or Failed through engine_core to the scheduler. After successful Prefill, P returns KV transfer parameters and the first token to Router. Router dispatches Decode, and P uses separate EC and KV scheduler connectors. Each P or D worker process has a local Mooncake TransferEngine. D pulls registered KV and state with read_with_notify, then admits Decode on successful completion and streams tokens through Router.</desc>
+  <defs>
+    <marker id="control-tip" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M1 1 L10 6 L1 11" fill="none" stroke="#8D8D83" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="data-tip" markerUnits="userSpaceOnUse" markerWidth="15" markerHeight="15" refX="13" refY="7.5" orient="auto">
+      <path d="M1 1 L13 7.5 L1 14" fill="none" stroke="#B77740" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <!-- RFC figure typography at viewBox width 2180: role 30/600, node 26/600, compact 21/600, edge 25/400, sub 23/400, small 21/400. -->
+    <style>
+      text{font-family:Inter,Arial,"Helvetica Neue",sans-serif;fill:#292A27}
+      .role{font-size:30px;font-weight:600;letter-spacing:.2px}
+      .node{font-size:26px;font-weight:600}
+      .compact{font-size:21px;font-weight:600}
+      .small{font-size:21px;fill:#585951}
+      .label{font-size:25px;fill:#45463F}
+      .sub{font-size:23px;fill:#585951}
+      .route{fill:#EDEDE4;stroke:#AEADA2;stroke-width:1.5}
+      .encoder{fill:#FBF4ED;stroke:#D6B18F;stroke-width:1.5}
+      .prefill{fill:#F1F7F5;stroke:#9ABCB3;stroke-width:1.5}
+      .decode{fill:#F2F3F7;stroke:#ACB3C2;stroke-width:1.5}
+      .box{fill:#FCFBF7;stroke:#BAB9AE;stroke-width:1.5}
+      .arena{fill:#F7EDE3;stroke:#CBAA8D;stroke-width:1.5}
+      .transport{fill:#F4ECE0;stroke:#CBAA8D;stroke-width:1.5}
+      .control,.reply,.data{fill:none;stroke-linejoin:round}
+      .control{stroke:#8D8D83;stroke-width:2.3;marker-end:url(#control-tip)}
+      .reply{stroke:#8D8D83;stroke-width:2.3;stroke-dasharray:7 6;marker-end:url(#control-tip)}
+      .data{stroke:#B77740;stroke-width:3.5;marker-end:url(#data-tip)}
+    </style>
+  </defs>
+
+  <rect width="2180" height="1510" fill="#EEEDE4"/>
+  <rect x="40" y="35" width="2100" height="1441" rx="4" fill="#F9F8F3" stroke="#D1D0C6" stroke-width="1.4"/>
+
+  <!-- Router stages and HTTP request/response paths. -->
+  <rect x="76" y="60" width="2032" height="153" rx="4" class="route"/>
+  <text x="1092" y="101" class="role" text-anchor="middle">Router</text>
+
+  <rect x="96" y="123" width="474" height="70" rx="3" class="box"/>
+  <text x="333" y="152" class="node" text-anchor="middle">EncoderStage</text>
+  <text x="333" y="179" class="small" text-anchor="middle">Select P before calling E</text>
+  <rect x="936" y="123" width="520" height="70" rx="3" class="box"/>
+  <text x="1196" y="167" class="node" text-anchor="middle">Prefill dispatch</text>
+  <rect x="1692" y="123" width="400" height="70" rx="3" class="box"/>
+  <text x="1892" y="167" class="node" text-anchor="middle">Decode dispatch</text>
+
+  <text x="753" y="142" class="sub" text-anchor="middle">Image metadata</text>
+  <path d="M570 158 H936" class="control"/>
+  <text x="1574" y="142" class="sub" text-anchor="middle">On P success</text>
+  <path d="M1456 158 H1692" class="control"/>
+
+  <rect x="76" y="356" width="514" height="510" rx="4" class="encoder"/>
+  <rect x="916" y="356" width="560" height="1090" rx="4" class="prefill"/>
+  <rect x="1676" y="356" width="432" height="680" rx="4" class="decode"/>
+
+  <path d="M120 193 V356" class="control"/>
+  <path d="M546 356 V193" class="reply"/>
+  <text x="138" y="257" class="sub">Encode + P EC address</text>
+  <text x="528" y="312" class="sub" text-anchor="end">Image metadata</text>
+  <path d="M960 193 V356" class="control"/>
+  <path d="M1432 356 V193" class="reply"/>
+  <text x="978" y="257" class="sub">Prefill + image metadata</text>
+  <text x="1414" y="312" class="sub" text-anchor="end">KV params + t0</text>
+  <path d="M1715 193 V356" class="control"/>
+  <path d="M2069 356 V193" class="reply"/>
+  <text x="1733" y="257" class="sub">Decode handoff</text>
+  <text x="2051" y="312" class="sub" text-anchor="end">Token stream</text>
+
+  <text x="333" y="405" class="role" text-anchor="middle">Encoder Engine · E</text>
+  <text x="1196" y="405" class="role" text-anchor="middle">Prefill Engine · P</text>
+  <text x="1892" y="397" class="role" text-anchor="middle">Decode Engine · D</text>
+  <text x="1892" y="422" class="small" text-anchor="middle">kv_connector: MooncakeConnector</text>
+
+  <!-- E produces one full span, then the worker transfers the tensor. -->
+  <rect x="96" y="435" width="474" height="111" rx="3" class="box"/>
+  <text x="333" y="469" class="node" text-anchor="middle">VisionModelRunner</text>
+  <text x="333" y="503" class="sub" text-anchor="middle">Processor → ViT → 3× Downsample</text>
+  <text x="333" y="533" class="sub" text-anchor="middle">Aligner → full image span</text>
+  <path d="M333 546 V597" class="control"/>
+
+  <rect x="96" y="597" width="474" height="242" rx="3" class="box"/>
+  <text x="333" y="636" class="node" text-anchor="middle">ECConnectorWorker</text>
+  <text x="333" y="678" class="sub" text-anchor="middle">ControlClient · ZMQ</text>
+  <text x="333" y="741" class="sub" text-anchor="middle">Source tensor</text>
+  <text x="333" y="772" class="sub" text-anchor="middle">Retain until Write settles</text>
+
+  <!-- The prefill request can arrive ahead of the embedding. -->
+  <rect x="936" y="435" width="520" height="111" rx="3" class="box"/>
+  <text x="1196" y="475" class="node" text-anchor="middle">Prefill request ingress</text>
+  <text x="1196" y="514" class="sub" text-anchor="middle">Register image dependencies</text>
+
+  <rect x="936" y="597" width="520" height="292" rx="3" class="box"/>
+  <text x="1196" y="636" class="node" text-anchor="middle">ECConnectorWorker</text>
+  <text x="1196" y="679" class="sub" text-anchor="middle">ConsumerControlServer</text>
+  <text x="1196" y="713" class="sub" text-anchor="middle">Grant a receive slice</text>
+  <text x="1196" y="825" class="sub" text-anchor="middle">Validate write + visibility</text>
+  <rect x="956" y="727" width="480" height="61" rx="3" class="arena"/>
+  <text x="1196" y="765" class="node" text-anchor="middle">EC Arena · granted slice</text>
+  <text x="1196" y="867" class="sub" text-anchor="middle">EventInbox · Ready / Failed</text>
+
+  <text x="753" y="637" class="label" text-anchor="middle">ZMQ Reserve</text>
+  <path d="M570 652 H936" class="control"/>
+  <text x="753" y="686" class="label" text-anchor="middle">Grant</text>
+  <path d="M936 701 H570" class="reply"/>
+  <text x="753" y="741" class="label" text-anchor="middle">Mooncake TE Write</text>
+  <path d="M570 757 H956" class="data"/>
+  <text x="753" y="805" class="label" text-anchor="middle">Complete after Write settles</text>
+  <path d="M570 821 H936" class="control"/>
+
+  <path d="M1066 889 V949" class="control"/>
+  <text x="1085" y="926" class="sub">engine_core · EC events</text>
+  <!-- P Scheduler owns two connectors with separate EC and KV state. -->
+  <rect x="936" y="949" width="520" height="202" rx="3" class="box"/>
+  <text x="1196" y="985" class="node" text-anchor="middle">C++ Scheduler</text>
+  <path d="M1196 1004 V1100" stroke="#D1D0C6" stroke-width="1.5"/>
+  <text x="1066" y="1035" class="compact" text-anchor="middle">ECConnectorScheduler</text>
+  <text x="1066" y="1065" class="small" text-anchor="middle">Wait for image refs</text>
+  <text x="1326" y="1035" class="compact" text-anchor="middle">KVConnectorScheduler</text>
+  <text x="1326" y="1065" class="small" text-anchor="middle">Publish KV · delayed free</text>
+  <text x="1196" y="1128" class="sub" text-anchor="middle">Images ready → Prefill → KV handoff</text>
+
+  <path d="M1196 1151 V1183" class="control"/>
+  <rect x="936" y="1183" width="520" height="103" rx="3" class="box"/>
+  <text x="1196" y="1220" class="node" text-anchor="middle">KVConnectorWorker · producer</text>
+  <text x="1196" y="1258" class="sub" text-anchor="middle">LiveKVRegistry (source) · NotifyListener</text>
+  <path d="M1196 1286 V1320" class="control"/>
+  <path d="M1456 847 H1468 V1346 H1456" class="reply"/>
+  <rect x="936" y="1320" width="520" height="98" rx="3" class="transport"/>
+  <text x="1196" y="1359" class="node" text-anchor="middle">Mooncake TransferEngine · P</text>
+  <text x="1196" y="1393" class="sub" text-anchor="middle">Process-local · EC and KV can share</text>
+
+  <!-- D uses the Mooncake KV backend and feeds pull results back to Scheduler. -->
+  <rect x="1692" y="435" width="400" height="89" rx="3" class="box"/>
+  <text x="1892" y="472" class="node" text-anchor="middle">Decode Runner</text>
+  <text x="1892" y="507" class="sub" text-anchor="middle">Continue from t0</text>
+  <path d="M1892 567 V524" class="control"/>
+
+  <rect x="1692" y="567" width="400" height="132" rx="3" class="box"/>
+  <text x="1892" y="602" class="node" text-anchor="middle">C++ Scheduler</text>
+  <text x="1892" y="639" class="compact" text-anchor="middle">KVConnectorScheduler</text>
+  <text x="1892" y="674" class="sub" text-anchor="middle">Wait for KV · admit on success</text>
+  <path d="M1892 699 V758" class="control"/>
+  <text x="1911" y="735" class="small">Pull plan</text>
+
+  <rect x="1692" y="758" width="400" height="150" rx="3" class="box"/>
+  <text x="1892" y="793" class="node" text-anchor="middle">KVConnectorWorker</text>
+  <text x="1892" y="831" class="sub" text-anchor="middle">PullWorker · Mooncake backend</text>
+  <text x="1892" y="863" class="sub" text-anchor="middle">LiveKVRegistry (target)</text>
+  <text x="1892" y="892" class="small" text-anchor="middle">Pull result → Scheduler</text>
+  <path d="M2092 876 H2100 V646 H2092" class="reply"/>
+  <path d="M1892 908 V928" class="control"/>
+
+  <rect x="1692" y="928" width="400" height="82" rx="3" class="transport"/>
+  <text x="1892" y="962" class="node" text-anchor="middle">Mooncake TransferEngine · D</text>
+  <text x="1892" y="994" class="sub" text-anchor="middle">read_with_notify</text>
+
+  <!-- D initiates Read; the arrow shows bytes traveling from P to D. -->
+  <path d="M1456 1382 H1574 V976 H1692" class="data"/>
+  <text x="1594" y="1106" class="label">KV / State</text>
+  <text x="1594" y="1140" class="sub">D pulls from P</text>
+</svg>
