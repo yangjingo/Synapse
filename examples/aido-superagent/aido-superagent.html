@@ -1,0 +1,2977 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIDO 的 SuperAgent 如何跟进十个群的工作</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --ink: #1A1A1A;
+      --muted: #8A7F70;
+      --accent: #C45A20;
+      --accent-light: #FDF0E6;
+      --border: #E8E2D8;
+      --section-rule-space: 40px;
+      --serif: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+      --sans: 'Inter', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--bg); color: var(--ink); }
+    body { min-height: 100vh; padding-bottom: 48px; }
+
+    .page { max-width: 700px; margin: 0 auto; padding: 72px 24px 0; }
+
+
+    .article-header, .article-body { min-width: 0; }
+    .article-toc {
+      --toc-ink: #635749;
+      --toc-active: #843C18;
+      color: var(--toc-ink);
+      font: 400 13px/1.45 var(--sans);
+    }
+    .toc-heading {
+      padding: 0 12px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink);
+      font: 700 20px/1.25 var(--serif);
+    }
+    .toc-toggle { display: none; }
+    .toc-list {
+      list-style: none;
+      padding: 7px 3px 5px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      overscroll-behavior-y: contain;
+    }
+    .toc-list li + li { margin-top: 2px; }
+    .toc-list li.toc-break {
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+      padding-top: 9px;
+    }
+    .toc-list a {
+      position: relative;
+      display: block;
+      padding: 8px 10px 8px 13px;
+      border-radius: 0 3px 3px 0;
+      color: inherit;
+      overflow-wrap: anywhere;
+      text-decoration: none;
+    }
+    .toc-list a:hover { background: #F3EFE8; color: var(--ink); }
+    .toc-list a[aria-current='location'] {
+      background: var(--accent-light);
+      color: var(--toc-active);
+      font-weight: 650;
+    }
+    .toc-list a[aria-current='location']::before {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 2px;
+      background: var(--accent);
+      content: '';
+    }
+    .toc-list a:focus-visible, .toc-toggle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    #sections-wrap > .section[id] { scroll-margin-top: 30px; }
+
+    @media (min-width: 1100px) {
+      .page {
+        display: grid;
+        max-width: none;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 652px) minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+      }
+      .article-header { grid-area: 1 / 2; }
+      .article-body { grid-area: 2 / 2; }
+      .article-toc {
+        grid-area: 2 / 1;
+        position: sticky;
+        top: 32px;
+        align-self: start;
+        justify-self: end;
+        width: min(220px, calc(100% - 28px));
+        margin-top: var(--section-rule-space);
+        margin-right: 28px;
+        border-top: 1px solid var(--border);
+      }
+      .toc-heading { padding: 12px 12px 7px; border-bottom: 0; }
+      .toc-list { max-height: calc(100vh - 110px); }
+    }
+    @media (max-width: 1099px) {
+      .article-toc {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        margin-top: 23px;
+        border-block: 1px solid var(--border);
+        background: var(--bg);
+      }
+      .toc-heading { display: none; }
+      .toc-toggle {
+        display: flex;
+        width: 100%;
+        min-height: 45px;
+        gap: 12px;
+        align-items: center;
+        padding: 0 12px;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font: 700 15px/1.3 var(--serif);
+        text-align: left;
+        cursor: pointer;
+      }
+      .toc-toggle::after {
+        flex: 0 0 auto;
+        width: 7px;
+        height: 7px;
+        margin: -4px 2px 0 auto;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(45deg);
+        content: '';
+      }
+      .toc-toggle[aria-expanded='true']::after { margin-top: 3px; transform: rotate(225deg); }
+      .toc-preview {
+        overflow: hidden;
+        color: var(--toc-ink);
+        font: 400 12px/1.35 var(--sans);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .toc-toggle[aria-expanded='false'] + .toc-list { display: none; }
+      .toc-list { max-height: min(52vh, 403px); border-top: 1px solid var(--border); }
+      .toc-list a { display: flex; min-height: 44px; align-items: center; }
+      #sections-wrap > .section[id] { scroll-margin-top: 66px; }
+    }
+
+    .title-line {
+      display: block;
+      font-family: var(--serif);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.03em;
+    }
+    .lead-block {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 15.5px;
+      line-height: 26px;
+      color: var(--muted);
+      margin: 16px 0 0;
+    }
+    .hr { height: 1px; background: var(--border); margin: var(--section-rule-space) 0; }
+
+    .section { margin-top: 40px; }
+    .section-h {
+      font: 700 15px/1.3 var(--sans);
+      color: var(--accent);
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+    }
+    .section-body {
+      font: 400 17px/30px var(--serif);
+      color: var(--ink);
+    }
+    .section-body > * + * { margin-top: 12px; }
+    .section-body a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-color: rgba(196,90,32,0.3);
+      text-underline-offset: 2px;
+      transition: text-decoration-color 0.2s;
+    }
+    .section-body a:hover {
+      text-decoration-color: var(--accent);
+    }
+    .callout {
+      position: relative;
+      margin: 20px 0;
+      padding: 16px 20px 16px 24px;
+      background: var(--accent-light);
+      border-radius: 4px;
+      font: 500 15px/25px var(--sans);
+      color: #6B3A12;
+    }
+    .callout::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--accent);
+      border-radius: 4px 0 0 4px;
+    }
+    .figure-block {
+      margin: 32px auto;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #F5F3EE;
+      max-width: 100%;
+    }
+    .figure-block img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 70vh;
+      object-fit: contain;
+      object-position: center;
+      background: #fff;
+      cursor: zoom-in;
+      transition: transform 0.3s ease;
+    }
+    .figure-block.zoomed {
+      position: fixed;
+      inset: 0;
+      max-width: none;
+      margin: 0;
+      border-radius: 0;
+      z-index: 100;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .figure-block.zoomed img {
+      max-height: none;
+      width: auto;
+      max-width: 95vw;
+      max-height: 95vh;
+      cursor: zoom-out;
+    }
+    .figure-block.zoomed .figure-caption {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.6);
+      color: #eee;
+      border-radius: 4px;
+      padding: 6px 14px;
+    }
+    .figure-caption {
+      padding: 10px 16px 4px;
+      font: 500 13px/20px var(--sans);
+      color: var(--muted);
+    }
+    .figure-prompt-vis {
+      padding: 4px 16px 12px;
+      font: 400 11.5px/17px var(--sans);
+      color: #B0A898;
+      border-top: 1px solid #E8E2D8;
+      margin-top: 2px;
+    }
+    .figure-placeholder {
+      padding: 32px 20px;
+      text-align: center;
+      background: #EDEBE6;
+    }
+    .figure-placeholder-icon {
+      font: 700 28px/1 var(--sans);
+      color: var(--border);
+      margin-bottom: 8px;
+    }
+    .figure-placeholder-label {
+      font: 600 13px/1 var(--sans);
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .figure-placeholder-prompt {
+      font: 400 12px/18px var(--sans);
+      color: var(--muted);
+      max-width: 480px;
+      margin: 0 auto;
+      white-space: pre-wrap;
+    }
+    .meta-tag {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font: 700 11px/1 var(--sans);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .meta-date {
+      font: 500 13px/1 var(--sans);
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+
+    #reading-ripple {
+      position: fixed;
+      width: 92px;
+      height: 92px;
+      border: 2px solid var(--accent, #C45A20);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 50;
+    }
+    #reading-ripple::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(196, 90, 32, .58);
+      border-radius: 50%;
+    }
+    #reading-ripple[hidden] { display: none; }
+  </style>
+<style>
+    .figure-zoom-target { cursor: zoom-in; }
+    .figure-block.zoomed .figure-zoom-target { cursor: zoom-out; }
+    .figure-zoom-target:focus-visible { outline: 2px solid var(--accent,#C45A20); outline-offset: -2px; }
+
+    .figure-block[data-native].zoomed { flex-direction: column; padding: 14px; }
+    .figure-block[data-native].zoomed .figure-content { width: min(92vw,980px); }
+    .figure-block[data-native].zoomed .figure-caption { position: static; transform: none; margin: 6px auto 0; }
+    .figure-block { background: transparent; }
+    .figure-block img { background: var(--bg); border-radius: 6px; }
+    .figure-caption { padding: 9px 0 0; font: 400 14px/1.55 var(--sans); color: #5C584F; }
+    .figure-caption strong { display: block; font-weight: 600; }
+    .figure-caption p { margin-top: 3px; }
+    .figure-caption a { color: inherit; text-underline-offset: .17em; }
+    .figure-block.zoomed { z-index: 110; overscroll-behavior: contain; }
+    .figure-block.zoomed .figure-caption { width: min(92vw, 760px); }
+    .figure-prompt-vis { display: none; }
+    @media (max-width: 700px) {
+      .figure-block.zoomed { display: block; overflow: auto; padding: 14px; }
+      .figure-block.zoomed img { width: 700px; max-width: none; max-height: none; }
+      .figure-block.zoomed .figure-caption {
+        position: static;
+        transform: none;
+        width: auto;
+        margin-top: 10px;
+        padding: 4px 0;
+      }
+    }
+</style>
+<style>:root{--serif:'Noto Serif CJK SC','Songti SC','STSong',Georgia,'Microsoft YaHei',serif;--sans:Inter,'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;--accent:#AA4717;--muted:#635D55;--section-rule-space:30px}
+.section-h {font:700 24px/1.45 var(--serif);letter-spacing:-.02em;color:#242421;margin:0 0 14px}
+#tldr .section-h{font:700 15px/1.2 var(--sans);color:var(--accent);letter-spacing:.06em}
+.section-body{font-size:17px;line-height:1.86;overflow-wrap:anywhere}
+.section-body strong{color:#203C34}
+.section-body p+p {margin-top:16px}
+#sections-wrap > .section:first-child{margin-top:0}
+#sections-wrap > .section:has(figure),#sections-wrap > .section:has(figure)+.section,#sections-wrap > .section:has(.try){margin-top:23px}
+.section-body blockquote{border-left:3px solid #CA7948;padding:7px 0 7px 19px;color:#554333;font-weight:500}
+.section-body ul{padding-left:1.2em}
+.section-body li+li{margin-top:11px}
+table{border-collapse:collapse;width:100%;font:400 14px/1.62 var(--sans);color:#363731;margin:21px 0}
+td,th{text-align:left;vertical-align:top;padding:11px 8px;border-bottom:1px solid #ddd9d1}
+th{background:#f8f6f2;font-weight:600}
+td:first-child{font-weight:600}
+#refs .section-body{font:400 14px/1.8 var(--sans);color:#625D53}
+.try{border:1px solid #dfd9d0;border-radius:11px;padding:18px;font:400 14px/1.65 var(--sans)}
+.trytop,.choices,.worked{display:flex;gap:7px;justify-content:space-between}
+.trytop{align-items:center;font-size:13px;color:#7c6856}
+.trytop span:first-child{font-size:15px;font-weight:700;color:#28271f}
+.initial{margin:10px 0}
+.choices{flex-wrap:wrap;justify-content:flex-start;margin:14px 0}
+.choices button{font:500 13px/1.4 var(--sans);color:#494235;border:1px solid #dad3c6;border-radius:5px;padding:8px 11px;background:white;cursor:pointer}
+.choices button[aria-pressed=true]{background:#285848;color:white;border-color:#285848}
+.choices button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.worked>div{flex:1;background:#f8f7f4;padding:10px;border-radius:6px}
+.worked>div:first-child{background:#eef6f2;color:#1c5645}
+.worked small{display:block;font-size:13px}
+.worked b{font-size:17px}
+#explain{margin-top:12px;min-height:3.45em}
+.figure-block{margin:0}
+.figure-caption{padding:10px 0 0;font-size:13px;line-height:1.65}
+.figure-block.zoomed .figure-caption{padding:8px}
+.title-line{white-space:nowrap}
+#lead-wrap{height:auto!important;line-height:1.8}
+@media(max-width:700px){.page{padding:30px 17px 0}.section-h{font-size:21px}.section-body{font-size:16px;line-height:1.8}.section{margin-top:30px}table{font-size:12.5px;table-layout:fixed}th,td{padding:9px 5px}.try{padding:12px}.choices button{padding:8px}.figure-block[data-native].zoomed .figure-content{width:680px}.figure-block[data-native].zoomed .figure-caption{width:90vw}.title-line{white-space:normal}}
+@media print{.article-toc,.try,#reading-ripple{display:none}.page{padding:0}.section-body{font-size:11pt;line-height:1.7}.section-h{break-after:avoid}figure,table{break-inside:avoid}body{padding-bottom:0}}
+</style></head>
+<body>
+<span id="reading-ripple" aria-hidden="true" hidden></span>
+<div class="page">
+  <header class="article-header">
+    <div class="meta-date" id="article-meta"></div>
+
+    <!-- ① pretext 自适应标题 -->
+    <h1 id="title-wrap"></h1>
+
+    <!-- ② pretext 测量 lead，CSS 正常渲染 -->
+    <div id="lead-wrap"></div>
+
+  </header>
+  <nav class="article-toc" aria-label="目录" hidden>
+    <div class="toc-heading" aria-hidden="true">目录</div>
+    <button type="button" class="toc-toggle" aria-controls="article-toc-list" aria-expanded="false">
+      <span class="toc-toggle-label">目录</span><span class="toc-preview" aria-hidden="true"></span>
+    </button>
+    <ol class="toc-list" id="article-toc-list"></ol>
+  </nav>
+  <div class="article-body">
+    <div class="hr"></div>
+
+    <!-- ③ 正文（pretext 测量高度，CSS 正常渲染） -->
+    <main id="sections-wrap"></main>
+  </div>
+
+</div>
+
+
+<script type="module">
+// ═══════════════════════════════════════
+// ① pretext.js 完整内联
+// ═══════════════════════════════════════
+// src/bidi.ts
+var baseTypes = [
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "S",
+  "B",
+  "S",
+  "WS",
+  "B",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "B",
+  "B",
+  "B",
+  "S",
+  "WS",
+  "ON",
+  "ON",
+  "ET",
+  "ET",
+  "ET",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "CS",
+  "ON",
+  "CS",
+  "ON",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "EN",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "B",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "BN",
+  "CS",
+  "ON",
+  "ET",
+  "ET",
+  "ET",
+  "ET",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ET",
+  "ET",
+  "EN",
+  "EN",
+  "ON",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "EN",
+  "L",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "ON",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L",
+  "L"
+];
+var arabicTypes = [
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "CS",
+  "AL",
+  "ON",
+  "ON",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "AN",
+  "ET",
+  "AN",
+  "AN",
+  "AL",
+  "AL",
+  "AL",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "ON",
+  "NSM",
+  "NSM",
+  "NSM",
+  "NSM",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL",
+  "AL"
+];
+function classifyChar(charCode) {
+  if (charCode <= 255)
+    return baseTypes[charCode];
+  if (1424 <= charCode && charCode <= 1524)
+    return "R";
+  if (1536 <= charCode && charCode <= 1791)
+    return arabicTypes[charCode & 255];
+  if (1792 <= charCode && charCode <= 2220)
+    return "AL";
+  return "L";
+}
+function computeBidiLevels(str) {
+  const len = str.length;
+  if (len === 0)
+    return null;
+  const types = new Array(len);
+  let numBidi = 0;
+  for (let i = 0;i < len; i++) {
+    const t = classifyChar(str.charCodeAt(i));
+    if (t === "R" || t === "AL" || t === "AN")
+      numBidi++;
+    types[i] = t;
+  }
+  if (numBidi === 0)
+    return null;
+  const startLevel = len / numBidi < 0.3 ? 0 : 1;
+  const levels = new Int8Array(len);
+  for (let i = 0;i < len; i++)
+    levels[i] = startLevel;
+  const e = startLevel & 1 ? "R" : "L";
+  const sor = e;
+  let lastType = sor;
+  for (let i = 0;i < len; i++) {
+    if (types[i] === "NSM")
+      types[i] = lastType;
+    else
+      lastType = types[i];
+  }
+  lastType = sor;
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if (t === "EN")
+      types[i] = lastType === "AL" ? "AN" : "EN";
+    else if (t === "R" || t === "L" || t === "AL")
+      lastType = t;
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] === "AL")
+      types[i] = "R";
+  }
+  for (let i = 1;i < len - 1; i++) {
+    if (types[i] === "ES" && types[i - 1] === "EN" && types[i + 1] === "EN") {
+      types[i] = "EN";
+    }
+    if (types[i] === "CS" && (types[i - 1] === "EN" || types[i - 1] === "AN") && types[i + 1] === types[i - 1]) {
+      types[i] = types[i - 1];
+    }
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] !== "EN")
+      continue;
+    let j;
+    for (j = i - 1;j >= 0 && types[j] === "ET"; j--)
+      types[j] = "EN";
+    for (j = i + 1;j < len && types[j] === "ET"; j++)
+      types[j] = "EN";
+  }
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if (t === "WS" || t === "ES" || t === "ET" || t === "CS")
+      types[i] = "ON";
+  }
+  lastType = sor;
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if (t === "EN")
+      types[i] = lastType === "L" ? "L" : "EN";
+    else if (t === "R" || t === "L")
+      lastType = t;
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] !== "ON")
+      continue;
+    let end = i + 1;
+    while (end < len && types[end] === "ON")
+      end++;
+    const before = i > 0 ? types[i - 1] : sor;
+    const after = end < len ? types[end] : sor;
+    const bDir = before !== "L" ? "R" : "L";
+    const aDir = after !== "L" ? "R" : "L";
+    if (bDir === aDir) {
+      for (let j = i;j < end; j++)
+        types[j] = bDir;
+    }
+    i = end - 1;
+  }
+  for (let i = 0;i < len; i++) {
+    if (types[i] === "ON")
+      types[i] = e;
+  }
+  for (let i = 0;i < len; i++) {
+    const t = types[i];
+    if ((levels[i] & 1) === 0) {
+      if (t === "R")
+        levels[i]++;
+      else if (t === "AN" || t === "EN")
+        levels[i] += 2;
+    } else if (t === "L" || t === "AN" || t === "EN") {
+      levels[i]++;
+    }
+  }
+  return levels;
+}
+function computeSegmentLevels(normalized, segStarts) {
+  const bidiLevels = computeBidiLevels(normalized);
+  if (bidiLevels === null)
+    return null;
+  const segLevels = new Int8Array(segStarts.length);
+  for (let i = 0;i < segStarts.length; i++) {
+    segLevels[i] = bidiLevels[segStarts[i]];
+  }
+  return segLevels;
+}
+
+// src/analysis.ts
+var collapsibleWhitespaceRunRe = /[ \t\n\r\f]+/g;
+var needsWhitespaceNormalizationRe = /[\t\n\r\f]| {2,}|^ | $/;
+function normalizeWhitespaceNormal(text) {
+  if (!needsWhitespaceNormalizationRe.test(text))
+    return text;
+  let normalized = text.replace(collapsibleWhitespaceRunRe, " ");
+  if (normalized.charCodeAt(0) === 32) {
+    normalized = normalized.slice(1);
+  }
+  if (normalized.length > 0 && normalized.charCodeAt(normalized.length - 1) === 32) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized;
+}
+var sharedWordSegmenter = null;
+var segmenterLocale;
+function getSharedWordSegmenter() {
+  if (sharedWordSegmenter === null) {
+    sharedWordSegmenter = new Intl.Segmenter(segmenterLocale, { granularity: "word" });
+  }
+  return sharedWordSegmenter;
+}
+function clearAnalysisCaches() {
+  sharedWordSegmenter = null;
+}
+function setAnalysisLocale(locale) {
+  const nextLocale = locale && locale.length > 0 ? locale : undefined;
+  if (segmenterLocale === nextLocale)
+    return;
+  segmenterLocale = nextLocale;
+  sharedWordSegmenter = null;
+}
+var arabicScriptRe = /\p{Script=Arabic}/u;
+var combiningMarkRe = /\p{M}/u;
+var decimalDigitRe = /\p{Nd}/u;
+function containsArabicScript(text) {
+  return arabicScriptRe.test(text);
+}
+function isCJK(s) {
+  for (const ch of s) {
+    const c = ch.codePointAt(0);
+    if (c >= 19968 && c <= 40959 || c >= 13312 && c <= 19903 || c >= 131072 && c <= 173791 || c >= 173824 && c <= 177983 || c >= 177984 && c <= 178207 || c >= 178208 && c <= 183983 || c >= 183984 && c <= 191471 || c >= 196608 && c <= 201551 || c >= 63744 && c <= 64255 || c >= 194560 && c <= 195103 || c >= 12288 && c <= 12351 || c >= 12352 && c <= 12447 || c >= 12448 && c <= 12543 || c >= 44032 && c <= 55215 || c >= 65280 && c <= 65519) {
+      return true;
+    }
+  }
+  return false;
+}
+var kinsokuStart = new Set([
+  "，",
+  "．",
+  "！",
+  "：",
+  "；",
+  "？",
+  "、",
+  "。",
+  "・",
+  "）",
+  "〕",
+  "〉",
+  "》",
+  "」",
+  "』",
+  "】",
+  "〗",
+  "〙",
+  "〛",
+  "ー",
+  "々",
+  "〻",
+  "ゝ",
+  "ゞ",
+  "ヽ",
+  "ヾ"
+]);
+var kinsokuEnd = new Set([
+  '"',
+  "(",
+  "[",
+  "{",
+  "“",
+  "‘",
+  "«",
+  "‹",
+  "（",
+  "〔",
+  "〈",
+  "《",
+  "「",
+  "『",
+  "【",
+  "〖",
+  "〘",
+  "〚"
+]);
+var forwardStickyGlue = new Set([
+  "'",
+  "’"
+]);
+var leftStickyPunctuation = new Set([
+  ".",
+  ",",
+  "!",
+  "?",
+  ":",
+  ";",
+  "،",
+  "؛",
+  "؟",
+  "।",
+  "॥",
+  "၊",
+  "။",
+  "၌",
+  "၍",
+  "၏",
+  ")",
+  "]",
+  "}",
+  "%",
+  '"',
+  "”",
+  "’",
+  "»",
+  "›",
+  "…"
+]);
+var arabicNoSpaceTrailingPunctuation = new Set([
+  ":",
+  ".",
+  "،",
+  "؛"
+]);
+var myanmarMedialGlue = new Set([
+  "၏"
+]);
+var closingQuoteChars = new Set([
+  "”",
+  "’",
+  "»",
+  "›",
+  "」",
+  "』",
+  "】",
+  "》",
+  "〉",
+  "〕",
+  "）"
+]);
+function isLeftStickyPunctuationSegment(segment) {
+  if (isEscapedQuoteClusterSegment(segment))
+    return true;
+  let sawPunctuation = false;
+  for (const ch of segment) {
+    if (leftStickyPunctuation.has(ch)) {
+      sawPunctuation = true;
+      continue;
+    }
+    if (sawPunctuation && combiningMarkRe.test(ch))
+      continue;
+    return false;
+  }
+  return sawPunctuation;
+}
+function isCJKLineStartProhibitedSegment(segment) {
+  for (const ch of segment) {
+    if (!kinsokuStart.has(ch) && !leftStickyPunctuation.has(ch))
+      return false;
+  }
+  return segment.length > 0;
+}
+function isForwardStickyClusterSegment(segment) {
+  if (isEscapedQuoteClusterSegment(segment))
+    return true;
+  for (const ch of segment) {
+    if (!kinsokuEnd.has(ch) && !forwardStickyGlue.has(ch) && !combiningMarkRe.test(ch))
+      return false;
+  }
+  return segment.length > 0;
+}
+function isEscapedQuoteClusterSegment(segment) {
+  let sawQuote = false;
+  for (const ch of segment) {
+    if (ch === "\\" || combiningMarkRe.test(ch))
+      continue;
+    if (kinsokuEnd.has(ch) || leftStickyPunctuation.has(ch) || forwardStickyGlue.has(ch)) {
+      sawQuote = true;
+      continue;
+    }
+    return false;
+  }
+  return sawQuote;
+}
+function splitTrailingForwardStickyCluster(text) {
+  const chars = Array.from(text);
+  let splitIndex = chars.length;
+  while (splitIndex > 0) {
+    const ch = chars[splitIndex - 1];
+    if (combiningMarkRe.test(ch)) {
+      splitIndex--;
+      continue;
+    }
+    if (kinsokuEnd.has(ch) || forwardStickyGlue.has(ch)) {
+      splitIndex--;
+      continue;
+    }
+    break;
+  }
+  if (splitIndex <= 0 || splitIndex === chars.length)
+    return null;
+  return {
+    head: chars.slice(0, splitIndex).join(""),
+    tail: chars.slice(splitIndex).join("")
+  };
+}
+function isRepeatedSingleCharRun(segment, ch) {
+  if (segment.length === 0)
+    return false;
+  for (const part of segment) {
+    if (part !== ch)
+      return false;
+  }
+  return true;
+}
+function endsWithArabicNoSpacePunctuation(segment) {
+  if (!containsArabicScript(segment) || segment.length === 0)
+    return false;
+  return arabicNoSpaceTrailingPunctuation.has(segment[segment.length - 1]);
+}
+function endsWithMyanmarMedialGlue(segment) {
+  if (segment.length === 0)
+    return false;
+  return myanmarMedialGlue.has(segment[segment.length - 1]);
+}
+function splitLeadingSpaceAndMarks(segment) {
+  if (segment.length < 2 || segment[0] !== " ")
+    return null;
+  const marks = segment.slice(1);
+  if (/^\p{M}+$/u.test(marks)) {
+    return { space: " ", marks };
+  }
+  return null;
+}
+function endsWithClosingQuote(text) {
+  for (let i = text.length - 1;i >= 0; i--) {
+    const ch = text[i];
+    if (closingQuoteChars.has(ch))
+      return true;
+    if (!leftStickyPunctuation.has(ch))
+      return false;
+  }
+  return false;
+}
+function classifySegmentBreakChar(ch) {
+  if (ch === " ")
+    return "space";
+  if (ch === " " || ch === " " || ch === "⁠" || ch === "\uFEFF") {
+    return "glue";
+  }
+  if (ch === "​")
+    return "zero-width-break";
+  if (ch === "­")
+    return "soft-hyphen";
+  return "text";
+}
+function splitSegmentByBreakKind(segment, isWordLike, start) {
+  const pieces = [];
+  let currentKind = null;
+  let currentText = "";
+  let currentStart = start;
+  let currentWordLike = false;
+  let offset = 0;
+  for (const ch of segment) {
+    const kind = classifySegmentBreakChar(ch);
+    const wordLike = kind === "text" && isWordLike;
+    if (currentKind !== null && kind === currentKind && wordLike === currentWordLike) {
+      currentText += ch;
+      offset += ch.length;
+      continue;
+    }
+    if (currentKind !== null) {
+      pieces.push({
+        text: currentText,
+        isWordLike: currentWordLike,
+        kind: currentKind,
+        start: currentStart
+      });
+    }
+    currentKind = kind;
+    currentText = ch;
+    currentStart = start + offset;
+    currentWordLike = wordLike;
+    offset += ch.length;
+  }
+  if (currentKind !== null) {
+    pieces.push({
+      text: currentText,
+      isWordLike: currentWordLike,
+      kind: currentKind,
+      start: currentStart
+    });
+  }
+  return pieces;
+}
+var urlSchemeSegmentRe = /^[A-Za-z][A-Za-z0-9+.-]*:$/;
+function isUrlLikeRunStart(segmentation, index) {
+  const text = segmentation.texts[index];
+  if (text.startsWith("www."))
+    return true;
+  return urlSchemeSegmentRe.test(text) && index + 1 < segmentation.len && segmentation.kinds[index + 1] === "text" && segmentation.texts[index + 1] === "//";
+}
+function isUrlQueryBoundarySegment(text) {
+  return text.includes("?") && (text.includes("://") || text.startsWith("www."));
+}
+function mergeUrlLikeRuns(segmentation) {
+  const texts = segmentation.texts.slice();
+  const isWordLike = segmentation.isWordLike.slice();
+  const kinds = segmentation.kinds.slice();
+  const starts = segmentation.starts.slice();
+  for (let i = 0;i < segmentation.len; i++) {
+    if (kinds[i] !== "text" || !isUrlLikeRunStart(segmentation, i))
+      continue;
+    let j = i + 1;
+    while (j < segmentation.len && kinds[j] !== "space" && kinds[j] !== "zero-width-break") {
+      texts[i] += texts[j];
+      isWordLike[i] = true;
+      const endsQueryPrefix = texts[j].includes("?");
+      kinds[j] = "text";
+      texts[j] = "";
+      j++;
+      if (endsQueryPrefix)
+        break;
+    }
+  }
+  let compactLen = 0;
+  for (let read = 0;read < texts.length; read++) {
+    const text = texts[read];
+    if (text.length === 0)
+      continue;
+    if (compactLen !== read) {
+      texts[compactLen] = text;
+      isWordLike[compactLen] = isWordLike[read];
+      kinds[compactLen] = kinds[read];
+      starts[compactLen] = starts[read];
+    }
+    compactLen++;
+  }
+  texts.length = compactLen;
+  isWordLike.length = compactLen;
+  kinds.length = compactLen;
+  starts.length = compactLen;
+  return {
+    len: compactLen,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function mergeUrlQueryRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  for (let i = 0;i < segmentation.len; i++) {
+    const text = segmentation.texts[i];
+    texts.push(text);
+    isWordLike.push(segmentation.isWordLike[i]);
+    kinds.push(segmentation.kinds[i]);
+    starts.push(segmentation.starts[i]);
+    if (!isUrlQueryBoundarySegment(text))
+      continue;
+    const nextIndex = i + 1;
+    if (nextIndex >= segmentation.len || segmentation.kinds[nextIndex] === "space" || segmentation.kinds[nextIndex] === "zero-width-break") {
+      continue;
+    }
+    let queryText = "";
+    const queryStart = segmentation.starts[nextIndex];
+    let j = nextIndex;
+    while (j < segmentation.len && segmentation.kinds[j] !== "space" && segmentation.kinds[j] !== "zero-width-break") {
+      queryText += segmentation.texts[j];
+      j++;
+    }
+    if (queryText.length > 0) {
+      texts.push(queryText);
+      isWordLike.push(true);
+      kinds.push("text");
+      starts.push(queryStart);
+      i = j - 1;
+    }
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+var numericJoinerChars = new Set([
+  ":",
+  "-",
+  "/",
+  "×",
+  ",",
+  ".",
+  "+",
+  "–",
+  "—"
+]);
+function segmentContainsDecimalDigit(text) {
+  for (const ch of text) {
+    if (decimalDigitRe.test(ch))
+      return true;
+  }
+  return false;
+}
+function isNumericRunSegment(text) {
+  if (text.length === 0)
+    return false;
+  for (const ch of text) {
+    if (decimalDigitRe.test(ch) || numericJoinerChars.has(ch))
+      continue;
+    return false;
+  }
+  return true;
+}
+function mergeNumericRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  for (let i = 0;i < segmentation.len; i++) {
+    const text = segmentation.texts[i];
+    const kind = segmentation.kinds[i];
+    if (kind === "text" && isNumericRunSegment(text) && segmentContainsDecimalDigit(text)) {
+      let mergedText = text;
+      let j = i + 1;
+      while (j < segmentation.len && segmentation.kinds[j] === "text" && isNumericRunSegment(segmentation.texts[j])) {
+        mergedText += segmentation.texts[j];
+        j++;
+      }
+      texts.push(mergedText);
+      isWordLike.push(true);
+      kinds.push("text");
+      starts.push(segmentation.starts[i]);
+      i = j - 1;
+      continue;
+    }
+    texts.push(text);
+    isWordLike.push(segmentation.isWordLike[i]);
+    kinds.push(kind);
+    starts.push(segmentation.starts[i]);
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function splitHyphenatedNumericRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  for (let i = 0;i < segmentation.len; i++) {
+    const text = segmentation.texts[i];
+    if (segmentation.kinds[i] === "text" && text.includes("-")) {
+      const parts = text.split("-");
+      let shouldSplit = parts.length > 1;
+      for (let j = 0;j < parts.length; j++) {
+        const part = parts[j];
+        if (!shouldSplit)
+          break;
+        if (part.length === 0 || !segmentContainsDecimalDigit(part) || !isNumericRunSegment(part)) {
+          shouldSplit = false;
+        }
+      }
+      if (shouldSplit) {
+        let offset = 0;
+        for (let j = 0;j < parts.length; j++) {
+          const part = parts[j];
+          const splitText = j < parts.length - 1 ? `${part}-` : part;
+          texts.push(splitText);
+          isWordLike.push(true);
+          kinds.push("text");
+          starts.push(segmentation.starts[i] + offset);
+          offset += splitText.length;
+        }
+        continue;
+      }
+    }
+    texts.push(text);
+    isWordLike.push(segmentation.isWordLike[i]);
+    kinds.push(segmentation.kinds[i]);
+    starts.push(segmentation.starts[i]);
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function mergeGlueConnectedTextRuns(segmentation) {
+  const texts = [];
+  const isWordLike = [];
+  const kinds = [];
+  const starts = [];
+  let read = 0;
+  while (read < segmentation.len) {
+    let text = segmentation.texts[read];
+    let wordLike = segmentation.isWordLike[read];
+    let kind = segmentation.kinds[read];
+    let start = segmentation.starts[read];
+    if (kind === "glue") {
+      let glueText = text;
+      const glueStart = start;
+      read++;
+      while (read < segmentation.len && segmentation.kinds[read] === "glue") {
+        glueText += segmentation.texts[read];
+        read++;
+      }
+      if (read < segmentation.len && segmentation.kinds[read] === "text") {
+        text = glueText + segmentation.texts[read];
+        wordLike = segmentation.isWordLike[read];
+        kind = "text";
+        start = glueStart;
+        read++;
+      } else {
+        texts.push(glueText);
+        isWordLike.push(false);
+        kinds.push("glue");
+        starts.push(glueStart);
+        continue;
+      }
+    } else {
+      read++;
+    }
+    if (kind === "text") {
+      while (read < segmentation.len && segmentation.kinds[read] === "glue") {
+        let glueText = "";
+        while (read < segmentation.len && segmentation.kinds[read] === "glue") {
+          glueText += segmentation.texts[read];
+          read++;
+        }
+        if (read < segmentation.len && segmentation.kinds[read] === "text") {
+          text += glueText + segmentation.texts[read];
+          wordLike = wordLike || segmentation.isWordLike[read];
+          read++;
+          continue;
+        }
+        text += glueText;
+      }
+    }
+    texts.push(text);
+    isWordLike.push(wordLike);
+    kinds.push(kind);
+    starts.push(start);
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function carryTrailingForwardStickyAcrossCJKBoundary(segmentation) {
+  const texts = segmentation.texts.slice();
+  const isWordLike = segmentation.isWordLike.slice();
+  const kinds = segmentation.kinds.slice();
+  const starts = segmentation.starts.slice();
+  for (let i = 0;i < texts.length - 1; i++) {
+    if (kinds[i] !== "text" || kinds[i + 1] !== "text")
+      continue;
+    if (!isCJK(texts[i]) || !isCJK(texts[i + 1]))
+      continue;
+    const split = splitTrailingForwardStickyCluster(texts[i]);
+    if (split === null)
+      continue;
+    texts[i] = split.head;
+    texts[i + 1] = split.tail + texts[i + 1];
+    starts[i + 1] = starts[i] + split.head.length;
+  }
+  return {
+    len: texts.length,
+    texts,
+    isWordLike,
+    kinds,
+    starts
+  };
+}
+function buildMergedSegmentation(normalized, profile) {
+  const wordSegmenter = getSharedWordSegmenter();
+  let mergedLen = 0;
+  const mergedTexts = [];
+  const mergedWordLike = [];
+  const mergedKinds = [];
+  const mergedStarts = [];
+  for (const s of wordSegmenter.segment(normalized)) {
+    for (const piece of splitSegmentByBreakKind(s.segment, s.isWordLike ?? false, s.index)) {
+      const isText = piece.kind === "text";
+      if (profile.carryCJKAfterClosingQuote && isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && isCJK(piece.text) && isCJK(mergedTexts[mergedLen - 1]) && endsWithClosingQuote(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = mergedWordLike[mergedLen - 1] || piece.isWordLike;
+      } else if (isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && isCJKLineStartProhibitedSegment(piece.text) && isCJK(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = mergedWordLike[mergedLen - 1] || piece.isWordLike;
+      } else if (isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && endsWithMyanmarMedialGlue(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = mergedWordLike[mergedLen - 1] || piece.isWordLike;
+      } else if (isText && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && piece.isWordLike && containsArabicScript(piece.text) && endsWithArabicNoSpacePunctuation(mergedTexts[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+        mergedWordLike[mergedLen - 1] = true;
+      } else if (isText && !piece.isWordLike && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && piece.text.length === 1 && piece.text !== "-" && piece.text !== "—" && isRepeatedSingleCharRun(mergedTexts[mergedLen - 1], piece.text)) {
+        mergedTexts[mergedLen - 1] += piece.text;
+      } else if (isText && !piece.isWordLike && mergedLen > 0 && mergedKinds[mergedLen - 1] === "text" && (isLeftStickyPunctuationSegment(piece.text) || piece.text === "-" && mergedWordLike[mergedLen - 1])) {
+        mergedTexts[mergedLen - 1] += piece.text;
+      } else {
+        mergedTexts[mergedLen] = piece.text;
+        mergedWordLike[mergedLen] = piece.isWordLike;
+        mergedKinds[mergedLen] = piece.kind;
+        mergedStarts[mergedLen] = piece.start;
+        mergedLen++;
+      }
+    }
+  }
+  for (let i = 1;i < mergedLen; i++) {
+    if (mergedKinds[i] === "text" && !mergedWordLike[i] && isEscapedQuoteClusterSegment(mergedTexts[i]) && mergedKinds[i - 1] === "text") {
+      mergedTexts[i - 1] += mergedTexts[i];
+      mergedWordLike[i - 1] = mergedWordLike[i - 1] || mergedWordLike[i];
+      mergedTexts[i] = "";
+    }
+  }
+  for (let i = mergedLen - 2;i >= 0; i--) {
+    if (mergedKinds[i] === "text" && !mergedWordLike[i] && isForwardStickyClusterSegment(mergedTexts[i])) {
+      let j = i + 1;
+      while (j < mergedLen && mergedTexts[j] === "")
+        j++;
+      if (j < mergedLen && mergedKinds[j] === "text") {
+        mergedTexts[j] = mergedTexts[i] + mergedTexts[j];
+        mergedStarts[j] = mergedStarts[i];
+        mergedTexts[i] = "";
+      }
+    }
+  }
+  let compactLen = 0;
+  for (let read = 0;read < mergedLen; read++) {
+    const text = mergedTexts[read];
+    if (text.length === 0)
+      continue;
+    if (compactLen !== read) {
+      mergedTexts[compactLen] = text;
+      mergedWordLike[compactLen] = mergedWordLike[read];
+      mergedKinds[compactLen] = mergedKinds[read];
+      mergedStarts[compactLen] = mergedStarts[read];
+    }
+    compactLen++;
+  }
+  mergedTexts.length = compactLen;
+  mergedWordLike.length = compactLen;
+  mergedKinds.length = compactLen;
+  mergedStarts.length = compactLen;
+  const compacted = mergeGlueConnectedTextRuns({
+    len: compactLen,
+    texts: mergedTexts,
+    isWordLike: mergedWordLike,
+    kinds: mergedKinds,
+    starts: mergedStarts
+  });
+  const withMergedUrls = carryTrailingForwardStickyAcrossCJKBoundary(splitHyphenatedNumericRuns(mergeNumericRuns(mergeUrlQueryRuns(mergeUrlLikeRuns(compacted)))));
+  for (let i = 0;i < withMergedUrls.len - 1; i++) {
+    const split = splitLeadingSpaceAndMarks(withMergedUrls.texts[i]);
+    if (split === null)
+      continue;
+    if (withMergedUrls.kinds[i] !== "space" || withMergedUrls.kinds[i + 1] !== "text" || !containsArabicScript(withMergedUrls.texts[i + 1])) {
+      continue;
+    }
+    withMergedUrls.texts[i] = split.space;
+    withMergedUrls.isWordLike[i] = false;
+    withMergedUrls.kinds[i] = "space";
+    withMergedUrls.texts[i + 1] = split.marks + withMergedUrls.texts[i + 1];
+    withMergedUrls.starts[i + 1] = withMergedUrls.starts[i] + split.space.length;
+  }
+  return withMergedUrls;
+}
+function analyzeText(text, profile) {
+  const normalized = normalizeWhitespaceNormal(text);
+  if (normalized.length === 0) {
+    return {
+      normalized,
+      len: 0,
+      texts: [],
+      isWordLike: [],
+      kinds: [],
+      starts: []
+    };
+  }
+  return { normalized, ...buildMergedSegmentation(normalized, profile) };
+}
+
+// src/measurement.ts
+var measureContext = null;
+var segmentMetricCaches = new Map;
+var cachedEngineProfile = null;
+var emojiPresentationRe = /\p{Emoji_Presentation}/u;
+var maybeEmojiRe = /[\p{Emoji_Presentation}\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3]/u;
+var sharedGraphemeSegmenter = null;
+var emojiCorrectionCache = new Map;
+function getMeasureContext() {
+  if (measureContext !== null)
+    return measureContext;
+  if (typeof OffscreenCanvas !== "undefined") {
+    measureContext = new OffscreenCanvas(1, 1).getContext("2d");
+    return measureContext;
+  }
+  if (typeof document !== "undefined") {
+    measureContext = document.createElement("canvas").getContext("2d");
+    return measureContext;
+  }
+  throw new Error("Text measurement requires OffscreenCanvas or a DOM canvas context.");
+}
+function getSegmentMetricCache(font) {
+  let cache = segmentMetricCaches.get(font);
+  if (!cache) {
+    cache = new Map;
+    segmentMetricCaches.set(font, cache);
+  }
+  return cache;
+}
+function getSegmentMetrics(seg, cache) {
+  let metrics = cache.get(seg);
+  if (metrics === undefined) {
+    const ctx = getMeasureContext();
+    metrics = {
+      width: ctx.measureText(seg).width,
+      containsCJK: isCJK(seg)
+    };
+    cache.set(seg, metrics);
+  }
+  return metrics;
+}
+function getEngineProfile() {
+  if (cachedEngineProfile !== null)
+    return cachedEngineProfile;
+  if (typeof navigator === "undefined") {
+    cachedEngineProfile = {
+      lineFitEpsilon: 0.005,
+      carryCJKAfterClosingQuote: false
+    };
+    return cachedEngineProfile;
+  }
+  const ua = navigator.userAgent;
+  const vendor = navigator.vendor;
+  const isSafari = vendor === "Apple Computer, Inc." && ua.includes("Safari/") && !ua.includes("Chrome/") && !ua.includes("Chromium/") && !ua.includes("CriOS/") && !ua.includes("FxiOS/") && !ua.includes("EdgiOS/");
+  const isChromium = ua.includes("Chrome/") || ua.includes("Chromium/") || ua.includes("CriOS/") || ua.includes("Edg/");
+  cachedEngineProfile = {
+    lineFitEpsilon: isSafari ? 1 / 64 : 0.005,
+    carryCJKAfterClosingQuote: isChromium
+  };
+  return cachedEngineProfile;
+}
+function parseFontSize(font) {
+  const m = font.match(/(\d+(?:\.\d+)?)\s*px/);
+  return m ? parseFloat(m[1]) : 16;
+}
+function getSharedGraphemeSegmenter() {
+  if (sharedGraphemeSegmenter === null) {
+    sharedGraphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  }
+  return sharedGraphemeSegmenter;
+}
+function isEmojiGrapheme(g) {
+  return emojiPresentationRe.test(g) || g.includes("️");
+}
+function textMayContainEmoji(text) {
+  return maybeEmojiRe.test(text);
+}
+function getEmojiCorrection(font, fontSize) {
+  let correction = emojiCorrectionCache.get(font);
+  if (correction !== undefined)
+    return correction;
+  const ctx = getMeasureContext();
+  ctx.font = font;
+  const canvasW = ctx.measureText("\uD83D\uDE00").width;
+  correction = 0;
+  if (canvasW > fontSize + 0.5 && typeof document !== "undefined" && document.body !== null) {
+    const span = document.createElement("span");
+    span.style.font = font;
+    span.style.display = "inline-block";
+    span.style.visibility = "hidden";
+    span.style.position = "absolute";
+    span.textContent = "\uD83D\uDE00";
+    document.body.appendChild(span);
+    const domW = span.getBoundingClientRect().width;
+    document.body.removeChild(span);
+    if (canvasW - domW > 0.5) {
+      correction = canvasW - domW;
+    }
+  }
+  emojiCorrectionCache.set(font, correction);
+  return correction;
+}
+function countEmojiGraphemes(text) {
+  let count = 0;
+  const graphemeSegmenter = getSharedGraphemeSegmenter();
+  for (const g of graphemeSegmenter.segment(text)) {
+    if (isEmojiGrapheme(g.segment))
+      count++;
+  }
+  return count;
+}
+function getEmojiCount(seg, metrics) {
+  if (metrics.emojiCount === undefined) {
+    metrics.emojiCount = countEmojiGraphemes(seg);
+  }
+  return metrics.emojiCount;
+}
+function getCorrectedSegmentWidth(seg, metrics, emojiCorrection) {
+  if (emojiCorrection === 0)
+    return metrics.width;
+  return metrics.width - getEmojiCount(seg, metrics) * emojiCorrection;
+}
+function getSegmentGraphemeWidths(seg, metrics, cache, emojiCorrection) {
+  if (metrics.graphemeWidths !== undefined)
+    return metrics.graphemeWidths;
+  const widths = [];
+  const graphemeSegmenter = getSharedGraphemeSegmenter();
+  for (const gs of graphemeSegmenter.segment(seg)) {
+    const graphemeMetrics = getSegmentMetrics(gs.segment, cache);
+    widths.push(getCorrectedSegmentWidth(gs.segment, graphemeMetrics, emojiCorrection));
+  }
+  metrics.graphemeWidths = widths.length > 1 ? widths : null;
+  return metrics.graphemeWidths;
+}
+function getFontMeasurementState(font, needsEmojiCorrection) {
+  const ctx = getMeasureContext();
+  ctx.font = font;
+  const cache = getSegmentMetricCache(font);
+  const fontSize = parseFontSize(font);
+  const emojiCorrection = needsEmojiCorrection ? getEmojiCorrection(font, fontSize) : 0;
+  return { cache, fontSize, emojiCorrection };
+}
+function clearMeasurementCaches() {
+  segmentMetricCaches.clear();
+  emojiCorrectionCache.clear();
+  sharedGraphemeSegmenter = null;
+}
+
+// src/line-break.ts
+function isCollapsibleSpaceKind(kind) {
+  return kind === "space";
+}
+function fitSoftHyphenBreak(graphemeWidths, initialWidth, maxWidth, lineFitEpsilon, discretionaryHyphenWidth) {
+  let fitCount = 0;
+  let fittedWidth = initialWidth;
+  while (fitCount < graphemeWidths.length) {
+    const nextWidth = fittedWidth + graphemeWidths[fitCount];
+    const nextLineWidth = fitCount + 1 < graphemeWidths.length ? nextWidth + discretionaryHyphenWidth : nextWidth;
+    if (nextLineWidth > maxWidth + lineFitEpsilon)
+      break;
+    fittedWidth = nextWidth;
+    fitCount++;
+  }
+  return { fitCount, fittedWidth };
+}
+function normalizeLineStart(prepared, start) {
+  let segmentIndex = start.segmentIndex;
+  const graphemeIndex = start.graphemeIndex;
+  if (segmentIndex >= prepared.widths.length)
+    return null;
+  if (graphemeIndex > 0)
+    return start;
+  while (segmentIndex < prepared.widths.length) {
+    const kind = prepared.kinds[segmentIndex];
+    if (kind !== "space" && kind !== "zero-width-break" && kind !== "soft-hyphen") {
+      break;
+    }
+    segmentIndex++;
+  }
+  if (segmentIndex >= prepared.widths.length)
+    return null;
+  return { segmentIndex, graphemeIndex: 0 };
+}
+function countPreparedLines(prepared, maxWidth) {
+  const { widths, kinds, breakableWidths } = prepared;
+  if (widths.length === 0)
+    return 0;
+  const lineFitEpsilon = getEngineProfile().lineFitEpsilon;
+  if (kinds.includes("soft-hyphen")) {
+    return walkPreparedLines(prepared, maxWidth);
+  }
+  let lineCount = 0;
+  let lineW = 0;
+  let hasContent = false;
+  function placeOnFreshLine(segmentIndex) {
+    const w = widths[segmentIndex];
+    if (w > maxWidth && breakableWidths[segmentIndex] !== null) {
+      const gWidths = breakableWidths[segmentIndex];
+      lineW = 0;
+      for (let g = 0;g < gWidths.length; g++) {
+        const gw = gWidths[g];
+        if (lineW > 0 && lineW + gw > maxWidth + lineFitEpsilon) {
+          lineCount++;
+          lineW = gw;
+        } else {
+          if (lineW === 0)
+            lineCount++;
+          lineW += gw;
+        }
+      }
+    } else {
+      lineW = w;
+      lineCount++;
+    }
+    hasContent = true;
+  }
+  for (let i = 0;i < widths.length; i++) {
+    const w = widths[i];
+    const kind = kinds[i];
+    if (!hasContent) {
+      placeOnFreshLine(i);
+      continue;
+    }
+    const newW = lineW + w;
+    if (newW > maxWidth + lineFitEpsilon) {
+      if (isCollapsibleSpaceKind(kind)) {
+        continue;
+      }
+      lineW = 0;
+      hasContent = false;
+      placeOnFreshLine(i);
+    } else {
+      lineW = newW;
+    }
+  }
+  if (!hasContent) {
+    lineCount++;
+  }
+  return lineCount;
+}
+function walkPreparedLines(prepared, maxWidth, onLine) {
+  const { widths, kinds, breakableWidths, discretionaryHyphenWidth } = prepared;
+  if (widths.length === 0)
+    return 0;
+  const lineFitEpsilon = getEngineProfile().lineFitEpsilon;
+  let lineCount = 0;
+  let lineW = 0;
+  let hasContent = false;
+  let lineStartSegmentIndex = 0;
+  let lineStartGraphemeIndex = 0;
+  let lineEndSegmentIndex = 0;
+  let lineEndGraphemeIndex = 0;
+  let pendingSoftBreakSegmentIndex = -1;
+  let pendingSoftBreakWidth = 0;
+  function clearPendingSoftBreak() {
+    pendingSoftBreakSegmentIndex = -1;
+    pendingSoftBreakWidth = 0;
+  }
+  function emitCurrentLine(endSegmentIndex = lineEndSegmentIndex, endGraphemeIndex = lineEndGraphemeIndex, width = lineW) {
+    lineCount++;
+    onLine?.({
+      startSegmentIndex: lineStartSegmentIndex,
+      startGraphemeIndex: lineStartGraphemeIndex,
+      endSegmentIndex,
+      endGraphemeIndex,
+      width
+    });
+    lineW = 0;
+    hasContent = false;
+    clearPendingSoftBreak();
+  }
+  function startLineAtSegment(segmentIndex, width) {
+    hasContent = true;
+    lineStartSegmentIndex = segmentIndex;
+    lineStartGraphemeIndex = 0;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+    lineW = width;
+  }
+  function startLineAtGrapheme(segmentIndex, graphemeIndex, width) {
+    hasContent = true;
+    lineStartSegmentIndex = segmentIndex;
+    lineStartGraphemeIndex = graphemeIndex;
+    lineEndSegmentIndex = segmentIndex;
+    lineEndGraphemeIndex = graphemeIndex + 1;
+    lineW = width;
+  }
+  function appendWholeSegment(segmentIndex, width) {
+    if (!hasContent) {
+      startLineAtSegment(segmentIndex, width);
+      return;
+    }
+    lineW += width;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+  }
+  function appendBreakableSegment(segmentIndex) {
+    appendBreakableSegmentFrom(segmentIndex, 0);
+  }
+  function appendBreakableSegmentFrom(segmentIndex, startGraphemeIndex) {
+    const gWidths = breakableWidths[segmentIndex];
+    for (let g = startGraphemeIndex;g < gWidths.length; g++) {
+      const gw = gWidths[g];
+      if (!hasContent) {
+        startLineAtGrapheme(segmentIndex, g, gw);
+        continue;
+      }
+      if (lineW + gw > maxWidth + lineFitEpsilon) {
+        emitCurrentLine();
+        startLineAtGrapheme(segmentIndex, g, gw);
+      } else {
+        lineW += gw;
+        lineEndSegmentIndex = segmentIndex;
+        lineEndGraphemeIndex = g + 1;
+      }
+    }
+    if (hasContent && lineEndSegmentIndex === segmentIndex && lineEndGraphemeIndex === gWidths.length) {
+      lineEndSegmentIndex = segmentIndex + 1;
+      lineEndGraphemeIndex = 0;
+    }
+  }
+  function continueSoftHyphenBreakableSegment(segmentIndex) {
+    const gWidths = breakableWidths[segmentIndex];
+    if (gWidths === null)
+      return false;
+    const { fitCount, fittedWidth } = fitSoftHyphenBreak(gWidths, lineW, maxWidth, lineFitEpsilon, discretionaryHyphenWidth);
+    if (fitCount === 0)
+      return false;
+    lineW = fittedWidth;
+    lineEndSegmentIndex = segmentIndex;
+    lineEndGraphemeIndex = fitCount;
+    clearPendingSoftBreak();
+    if (fitCount === gWidths.length) {
+      lineEndSegmentIndex = segmentIndex + 1;
+      lineEndGraphemeIndex = 0;
+      return true;
+    }
+    emitCurrentLine(segmentIndex, fitCount, fittedWidth + discretionaryHyphenWidth);
+    appendBreakableSegmentFrom(segmentIndex, fitCount);
+    return true;
+  }
+  for (let i = 0;i < widths.length; i++) {
+    const w = widths[i];
+    const kind = kinds[i];
+    if (kind === "soft-hyphen") {
+      if (hasContent) {
+        lineEndSegmentIndex = i + 1;
+        lineEndGraphemeIndex = 0;
+        pendingSoftBreakSegmentIndex = i + 1;
+        pendingSoftBreakWidth = lineW + discretionaryHyphenWidth;
+      }
+      continue;
+    }
+    if (!hasContent) {
+      if (w > maxWidth && breakableWidths[i] !== null) {
+        appendBreakableSegment(i);
+      } else {
+        startLineAtSegment(i, w);
+      }
+      if (kind === "space" || kind === "zero-width-break") {
+        clearPendingSoftBreak();
+      }
+      continue;
+    }
+    const newW = lineW + w;
+    if (newW > maxWidth + lineFitEpsilon) {
+      if (isCollapsibleSpaceKind(kind)) {
+        clearPendingSoftBreak();
+        continue;
+      }
+      if (pendingSoftBreakSegmentIndex >= 0 && continueSoftHyphenBreakableSegment(i)) {
+        continue;
+      }
+      if (pendingSoftBreakSegmentIndex >= 0 && pendingSoftBreakWidth <= maxWidth + lineFitEpsilon) {
+        emitCurrentLine(pendingSoftBreakSegmentIndex, 0, pendingSoftBreakWidth);
+        if (w > maxWidth && breakableWidths[i] !== null) {
+          appendBreakableSegment(i);
+        } else {
+          startLineAtSegment(i, w);
+        }
+        if (kind === "space" || kind === "zero-width-break") {
+          clearPendingSoftBreak();
+        }
+        continue;
+      }
+      if (w > maxWidth && breakableWidths[i] !== null) {
+        emitCurrentLine();
+        appendBreakableSegment(i);
+      } else {
+        emitCurrentLine();
+        startLineAtSegment(i, w);
+      }
+    } else {
+      appendWholeSegment(i, w);
+      if (kind === "space" || kind === "zero-width-break") {
+        clearPendingSoftBreak();
+      }
+    }
+  }
+  if (hasContent) {
+    emitCurrentLine();
+  }
+  return lineCount;
+}
+function layoutNextLineRange(prepared, start, maxWidth) {
+  const normalizedStart = normalizeLineStart(prepared, start);
+  if (normalizedStart === null)
+    return null;
+  const { widths, kinds, breakableWidths, discretionaryHyphenWidth } = prepared;
+  const lineFitEpsilon = getEngineProfile().lineFitEpsilon;
+  let lineW = 0;
+  let hasContent = false;
+  const lineStartSegmentIndex = normalizedStart.segmentIndex;
+  const lineStartGraphemeIndex = normalizedStart.graphemeIndex;
+  let lineEndSegmentIndex = lineStartSegmentIndex;
+  let lineEndGraphemeIndex = lineStartGraphemeIndex;
+  let pendingSoftBreakSegmentIndex = -1;
+  let pendingSoftBreakWidth = 0;
+  function clearPendingSoftBreak() {
+    pendingSoftBreakSegmentIndex = -1;
+    pendingSoftBreakWidth = 0;
+  }
+  function finishLine(endSegmentIndex = lineEndSegmentIndex, endGraphemeIndex = lineEndGraphemeIndex, width = lineW) {
+    if (!hasContent)
+      return null;
+    return {
+      startSegmentIndex: lineStartSegmentIndex,
+      startGraphemeIndex: lineStartGraphemeIndex,
+      endSegmentIndex,
+      endGraphemeIndex,
+      width
+    };
+  }
+  function startLineAtSegment(segmentIndex, width) {
+    hasContent = true;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+    lineW = width;
+  }
+  function startLineAtGrapheme(segmentIndex, graphemeIndex, width) {
+    hasContent = true;
+    lineEndSegmentIndex = segmentIndex;
+    lineEndGraphemeIndex = graphemeIndex + 1;
+    lineW = width;
+  }
+  function appendWholeSegment(segmentIndex, width) {
+    if (!hasContent) {
+      startLineAtSegment(segmentIndex, width);
+      return;
+    }
+    lineW += width;
+    lineEndSegmentIndex = segmentIndex + 1;
+    lineEndGraphemeIndex = 0;
+  }
+  function appendBreakableSegmentFrom(segmentIndex, startGraphemeIndex) {
+    const gWidths = breakableWidths[segmentIndex];
+    for (let g = startGraphemeIndex;g < gWidths.length; g++) {
+      const gw = gWidths[g];
+      if (!hasContent) {
+        startLineAtGrapheme(segmentIndex, g, gw);
+        continue;
+      }
+      if (lineW + gw > maxWidth + lineFitEpsilon) {
+        return finishLine();
+      }
+      lineW += gw;
+      lineEndSegmentIndex = segmentIndex;
+      lineEndGraphemeIndex = g + 1;
+    }
+    if (hasContent && lineEndSegmentIndex === segmentIndex && lineEndGraphemeIndex === gWidths.length) {
+      lineEndSegmentIndex = segmentIndex + 1;
+      lineEndGraphemeIndex = 0;
+    }
+    return null;
+  }
+  function maybeFinishAtSoftHyphen(segmentIndex) {
+    if (pendingSoftBreakSegmentIndex < 0)
+      return null;
+    const gWidths = breakableWidths[segmentIndex] ?? null;
+    if (gWidths !== null) {
+      const { fitCount, fittedWidth } = fitSoftHyphenBreak(gWidths, lineW, maxWidth, lineFitEpsilon, discretionaryHyphenWidth);
+      if (fitCount === gWidths.length) {
+        lineW = fittedWidth;
+        lineEndSegmentIndex = segmentIndex + 1;
+        lineEndGraphemeIndex = 0;
+        clearPendingSoftBreak();
+        return null;
+      }
+      if (fitCount > 0) {
+        return finishLine(segmentIndex, fitCount, fittedWidth + discretionaryHyphenWidth);
+      }
+    }
+    if (pendingSoftBreakWidth <= maxWidth + lineFitEpsilon) {
+      return finishLine(pendingSoftBreakSegmentIndex, 0, pendingSoftBreakWidth);
+    }
+    return null;
+  }
+  for (let i = normalizedStart.segmentIndex;i < widths.length; i++) {
+    const w = widths[i];
+    const kind = kinds[i];
+    const startGraphemeIndex = i === normalizedStart.segmentIndex ? normalizedStart.graphemeIndex : 0;
+    if (kind === "soft-hyphen" && startGraphemeIndex === 0) {
+      if (hasContent) {
+        lineEndSegmentIndex = i + 1;
+        lineEndGraphemeIndex = 0;
+        pendingSoftBreakSegmentIndex = i + 1;
+        pendingSoftBreakWidth = lineW + discretionaryHyphenWidth;
+      }
+      continue;
+    }
+    if (!hasContent) {
+      if (startGraphemeIndex > 0) {
+        const line = appendBreakableSegmentFrom(i, startGraphemeIndex);
+        if (line !== null)
+          return line;
+      } else if (w > maxWidth && breakableWidths[i] !== null) {
+        const line = appendBreakableSegmentFrom(i, 0);
+        if (line !== null)
+          return line;
+      } else {
+        startLineAtSegment(i, w);
+      }
+      if (kind === "space" || kind === "zero-width-break") {
+        clearPendingSoftBreak();
+      }
+      continue;
+    }
+    const newW = lineW + w;
+    if (newW > maxWidth + lineFitEpsilon) {
+      if (isCollapsibleSpaceKind(kind)) {
+        clearPendingSoftBreak();
+        continue;
+      }
+      const softBreakLine = maybeFinishAtSoftHyphen(i);
+      if (softBreakLine !== null)
+        return softBreakLine;
+      return finishLine();
+    }
+    appendWholeSegment(i, w);
+    if (kind === "space" || kind === "zero-width-break") {
+      clearPendingSoftBreak();
+    }
+  }
+  return finishLine();
+}
+
+// src/layout.ts
+var sharedGraphemeSegmenter2 = null;
+var sharedLineTextCaches = new WeakMap;
+function getSharedGraphemeSegmenter2() {
+  if (sharedGraphemeSegmenter2 === null) {
+    sharedGraphemeSegmenter2 = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  }
+  return sharedGraphemeSegmenter2;
+}
+function createEmptyPrepared(includeSegments) {
+  if (includeSegments) {
+    return {
+      widths: [],
+      kinds: [],
+      segLevels: null,
+      breakableWidths: [],
+      discretionaryHyphenWidth: 0,
+      segments: []
+    };
+  }
+  return {
+    widths: [],
+    kinds: [],
+    segLevels: null,
+    breakableWidths: [],
+    discretionaryHyphenWidth: 0
+  };
+}
+function measureAnalysis(analysis, font, includeSegments) {
+  const graphemeSegmenter = getSharedGraphemeSegmenter2();
+  const engineProfile = getEngineProfile();
+  const { cache, emojiCorrection } = getFontMeasurementState(font, textMayContainEmoji(analysis.normalized));
+  const discretionaryHyphenWidth = getCorrectedSegmentWidth("-", getSegmentMetrics("-", cache), emojiCorrection);
+  if (analysis.len === 0)
+    return createEmptyPrepared(includeSegments);
+  const widths = [];
+  const kinds = [];
+  const segStarts = includeSegments ? [] : null;
+  const breakableWidths = [];
+  const segments = includeSegments ? [] : null;
+  function pushMeasuredSegment(text, width, kind, start, breakable) {
+    widths.push(width);
+    kinds.push(kind);
+    segStarts?.push(start);
+    breakableWidths.push(breakable);
+    if (segments !== null)
+      segments.push(text);
+  }
+  for (let mi = 0;mi < analysis.len; mi++) {
+    const segText = analysis.texts[mi];
+    const segWordLike = analysis.isWordLike[mi];
+    const segKind = analysis.kinds[mi];
+    const segStart = analysis.starts[mi];
+    if (segKind === "soft-hyphen") {
+      pushMeasuredSegment(segText, 0, segKind, segStart, null);
+      continue;
+    }
+    const segMetrics = getSegmentMetrics(segText, cache);
+    if (segKind === "text" && segMetrics.containsCJK) {
+      let unitText = "";
+      let unitStart = 0;
+      for (const gs of graphemeSegmenter.segment(segText)) {
+        const grapheme = gs.segment;
+        if (unitText.length === 0) {
+          unitText = grapheme;
+          unitStart = gs.index;
+          continue;
+        }
+        if (kinsokuEnd.has(unitText) || kinsokuStart.has(grapheme) || leftStickyPunctuation.has(grapheme) || engineProfile.carryCJKAfterClosingQuote && isCJK(grapheme) && endsWithClosingQuote(unitText)) {
+          unitText += grapheme;
+          continue;
+        }
+        const unitMetrics = getSegmentMetrics(unitText, cache);
+        const w2 = getCorrectedSegmentWidth(unitText, unitMetrics, emojiCorrection);
+        pushMeasuredSegment(unitText, w2, "text", segStart + unitStart, null);
+        unitText = grapheme;
+        unitStart = gs.index;
+      }
+      if (unitText.length > 0) {
+        const unitMetrics = getSegmentMetrics(unitText, cache);
+        const w2 = getCorrectedSegmentWidth(unitText, unitMetrics, emojiCorrection);
+        pushMeasuredSegment(unitText, w2, "text", segStart + unitStart, null);
+      }
+      continue;
+    }
+    const w = getCorrectedSegmentWidth(segText, segMetrics, emojiCorrection);
+    if (segWordLike && segText.length > 1) {
+      const graphemeWidths = getSegmentGraphemeWidths(segText, segMetrics, cache, emojiCorrection);
+      pushMeasuredSegment(segText, w, segKind, segStart, graphemeWidths);
+    } else {
+      pushMeasuredSegment(segText, w, segKind, segStart, null);
+    }
+  }
+  const segLevels = segStarts === null ? null : computeSegmentLevels(analysis.normalized, segStarts);
+  if (segments !== null) {
+    return { widths, kinds, segLevels, breakableWidths, discretionaryHyphenWidth, segments };
+  }
+  return { widths, kinds, segLevels, breakableWidths, discretionaryHyphenWidth };
+}
+function prepareInternal(text, font, includeSegments) {
+  const analysis = analyzeText(text, getEngineProfile());
+  return measureAnalysis(analysis, font, includeSegments);
+}
+function profilePrepare(text, font) {
+  const t0 = performance.now();
+  const analysis = analyzeText(text, getEngineProfile());
+  const t1 = performance.now();
+  const prepared = measureAnalysis(analysis, font, false);
+  const t2 = performance.now();
+  let breakableSegments = 0;
+  for (const widths of prepared.breakableWidths) {
+    if (widths !== null)
+      breakableSegments++;
+  }
+  return {
+    analysisMs: t1 - t0,
+    measureMs: t2 - t1,
+    totalMs: t2 - t0,
+    analysisSegments: analysis.len,
+    preparedSegments: prepared.widths.length,
+    breakableSegments
+  };
+}
+function prepare(text, font) {
+  return prepareInternal(text, font, false);
+}
+function prepareWithSegments(text, font) {
+  return prepareInternal(text, font, true);
+}
+function getInternalPrepared(prepared) {
+  return prepared;
+}
+function layout(prepared, maxWidth, lineHeight) {
+  const lineCount = countPreparedLines(getInternalPrepared(prepared), maxWidth);
+  return { lineCount, height: lineCount * lineHeight };
+}
+function getSegmentGraphemes(segmentIndex, segments, cache) {
+  let graphemes = cache.get(segmentIndex);
+  if (graphemes !== undefined)
+    return graphemes;
+  graphemes = [];
+  const graphemeSegmenter = getSharedGraphemeSegmenter2();
+  for (const gs of graphemeSegmenter.segment(segments[segmentIndex])) {
+    graphemes.push(gs.segment);
+  }
+  cache.set(segmentIndex, graphemes);
+  return graphemes;
+}
+function getLineTextCache(prepared) {
+  let cache = sharedLineTextCaches.get(prepared);
+  if (cache !== undefined)
+    return cache;
+  cache = new Map;
+  sharedLineTextCaches.set(prepared, cache);
+  return cache;
+}
+function lineHasDiscretionaryHyphen(kinds, startSegmentIndex, startGraphemeIndex, endSegmentIndex) {
+  return endSegmentIndex > 0 && kinds[endSegmentIndex - 1] === "soft-hyphen" && !(startSegmentIndex === endSegmentIndex && startGraphemeIndex > 0);
+}
+function buildLineTextFromRange(segments, kinds, cache, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex) {
+  let text = "";
+  const endsWithDiscretionaryHyphen = lineHasDiscretionaryHyphen(kinds, startSegmentIndex, startGraphemeIndex, endSegmentIndex);
+  for (let i = startSegmentIndex;i < endSegmentIndex; i++) {
+    if (kinds[i] === "soft-hyphen")
+      continue;
+    if (i === startSegmentIndex && startGraphemeIndex > 0) {
+      text += getSegmentGraphemes(i, segments, cache).slice(startGraphemeIndex).join("");
+    } else {
+      text += segments[i];
+    }
+  }
+  if (endGraphemeIndex > 0) {
+    if (endsWithDiscretionaryHyphen)
+      text += "-";
+    text += getSegmentGraphemes(endSegmentIndex, segments, cache).slice(startSegmentIndex === endSegmentIndex ? startGraphemeIndex : 0, endGraphemeIndex).join("");
+  } else if (endsWithDiscretionaryHyphen) {
+    text += "-";
+  }
+  return text;
+}
+function createLayoutLine(prepared, cache, width, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex) {
+  return {
+    text: buildLineTextFromRange(prepared.segments, prepared.kinds, cache, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex),
+    width,
+    start: {
+      segmentIndex: startSegmentIndex,
+      graphemeIndex: startGraphemeIndex
+    },
+    end: {
+      segmentIndex: endSegmentIndex,
+      graphemeIndex: endGraphemeIndex
+    }
+  };
+}
+function materializeLayoutLine(prepared, cache, line) {
+  return createLayoutLine(prepared, cache, line.width, line.startSegmentIndex, line.startGraphemeIndex, line.endSegmentIndex, line.endGraphemeIndex);
+}
+function toLayoutLineRange(line) {
+  return {
+    width: line.width,
+    start: {
+      segmentIndex: line.startSegmentIndex,
+      graphemeIndex: line.startGraphemeIndex
+    },
+    end: {
+      segmentIndex: line.endSegmentIndex,
+      graphemeIndex: line.endGraphemeIndex
+    }
+  };
+}
+function stepLineRange(prepared, start, maxWidth) {
+  const line = layoutNextLineRange(prepared, start, maxWidth);
+  if (line === null)
+    return null;
+  return toLayoutLineRange(line);
+}
+function materializeLine(prepared, line) {
+  return createLayoutLine(prepared, getLineTextCache(prepared), line.width, line.start.segmentIndex, line.start.graphemeIndex, line.end.segmentIndex, line.end.graphemeIndex);
+}
+function walkLineRanges(prepared, maxWidth, onLine) {
+  if (prepared.widths.length === 0)
+    return 0;
+  return walkPreparedLines(getInternalPrepared(prepared), maxWidth, (line) => {
+    onLine(toLayoutLineRange(line));
+  });
+}
+function layoutNextLine(prepared, start, maxWidth) {
+  const line = stepLineRange(prepared, start, maxWidth);
+  if (line === null)
+    return null;
+  return materializeLine(prepared, line);
+}
+function layoutWithLines(prepared, maxWidth, lineHeight) {
+  const lines = [];
+  if (prepared.widths.length === 0)
+    return { lineCount: 0, height: 0, lines };
+  const graphemeCache = getLineTextCache(prepared);
+  const lineCount = walkPreparedLines(getInternalPrepared(prepared), maxWidth, (line) => {
+    lines.push(materializeLayoutLine(prepared, graphemeCache, line));
+  });
+  return { lineCount, height: lineCount * lineHeight, lines };
+}
+function clearCache() {
+  clearAnalysisCaches();
+  sharedGraphemeSegmenter2 = null;
+  sharedLineTextCaches = new WeakMap;
+  clearMeasurementCaches();
+}
+function setLocale(locale) {
+  setAnalysisLocale(locale);
+  clearCache();
+}
+
+
+// ═══════════════════════════════════════
+// ② 内容
+// ═══════════════════════════════════════
+// 编辑本段的标题、作者与正文。独立图片用 image，内嵌图用 diagram。
+var TITLE="AIDO 的 SuperAgent 如何跟进十个群的工作";
+var META="WHY.J   /   AGENT SYSTEMS     ·     AIDO     /     2026.12.24";
+var LEAD="假设我在十个群里交办了十一件事。下午打开 Jarvis，问一句「哪些事在等我？」最考验这个助理的，是同一个群里的第二件事。";
+var SECTIONS=[{"heading":"TL;DR","id":"tldr","tocBreak":false,"bodyHTML":"<p><strong>在群里向 WeBot 交办，之后只找 Jarvis。</strong> 我们给每个人一个 Jarvis，给每个接入的群一个 WeBot，给每件独立工作一个编号。这样，我能用同一份报告交办两件事，让一件继续，另一件留在待验收。</p>\n<p>十个群、十一件事是我们为 AIDO 设计的验收场景。文中的跨群跟进流程和交互示例是设计提案，仍需在真实环境中验证。</p>\n"},{"heading":"同一份报告，一件等答复，一件待验收","id":"example","tocBreak":false,"bodyHTML":"<p>我在性能群发了一份 压测报告，接着请 WeBot 做两件事。</p>\n<blockquote>\n<p>帮我分析一下这批请求的延迟。</p>\n<p>再用这份报告写一段周报，列出下周的风险。</p>\n</blockquote>\n<p>分析跑到一半，需要我决定是否排除预热请求。周报初稿已经写好，等我验收。与此同时，另一个群里的 PR 评审也结束了。</p>\n<table>\n<thead>\n<tr>\n<th>Jarvis 带回的工作</th>\n<th>需要我决定什么</th>\n<th>我的答复</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>A · 延迟分析</td>\n<td>预热数据算进去吗？</td>\n<td>排除预热，继续算</td>\n</tr>\n<tr>\n<td>B · 周报</td>\n<td>初稿可以交付吗？</td>\n<td>补上风险负责人</td>\n</tr>\n<tr>\n<td>C · PR 评审</td>\n<td>评审意见可以采纳吗？</td>\n<td>验收通过</td>\n</tr>\n</tbody></table>\n<p>一份跨群摘要能列出这三行。但当我只回复「排除预热」时，系统还得知道谁在等这句话。如果按最近一次对话转发，「排除预热」可能被当成对周报初稿的修改意见。</p>\n<p><strong>检验个人助理有没有接手工作，可以看我能否离开原群，直接把一件事往前推进。</strong></p>\n"},{"heading":"DSH 把连续对话和并行执行分开","id":"dsh","tocBreak":false,"bodyHTML":"<p>DeepSeek Harness（DSH）团队在《Exploring Super-agent Design》里讨论了个人助理（PA）的一个矛盾。用户想始终和同一个助理说话，同时又希望不同的事能各自往前走。<a href=\"https://offloop.org/learn/exploring-deepseek-super-agent-design\">设计文章的英译版第 2 节</a>把两种职责分开。Router 维持交互的连续性，判断新消息与哪些任务有关。Worker 让各项工作在自己的上下文里执行。两层描述的是分工，具体可以由多个会话承担。</p>\n<p>把这两层放进群聊里，就会遇到<a href=\"https://offloop.org/learn/exploring-deepseek-super-agent-design\">同文第 8.3 节</a>留下的一个开放问题。个人助理和团队共享的 Agent 各自拥有不同权限，彼此可以交换什么？先看公开原型怎样划分工作。</p>\n"},{"id":"fig-1","diagram":"<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"DSH 中一个讨论线程关联两张工作单，两张工作单各自有执行会话\" viewBox=\"0 0 652 241\" style=\"display:block;width:100%;height:auto;font-family:Inter,Arial,Noto Sans CJK SC,Microsoft YaHei,sans-serif\"><defs><marker id=\"adsh\" markerWidth=\"8\" markerHeight=\"7\" refX=\"7\" refY=\"3.5\" orient=\"auto-start-reverse\"><path d=\"M0 0 L7 3.5 L0 7Z\" fill=\"#79786F\"/></marker></defs><rect width=\"652\" height=\"241\" fill=\"white\"/><rect x=\"12\" y=\"86\" width=\"170\" height=\"70\" rx=\"8\" fill=\"#F8F7F4\" stroke=\"#C8C3B9\" stroke-width=\"1.15\"/><text x=\"97.0\" y=\"116.0\" fill=\"#393934\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">Thread</text><text x=\"97.0\" y=\"138.0\" fill=\"#393934\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">同一条讨论线程</text><rect x=\"247\" y=\"21\" width=\"150\" height=\"68\" rx=\"8\" fill=\"#EFF7F3\" stroke=\"#83AE9C\" stroke-width=\"1.15\"/><text x=\"322.0\" y=\"50.0\" fill=\"#1F5F50\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">Ticket A</text><text x=\"322.0\" y=\"72.0\" fill=\"#1F5F50\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">等待答复</text><rect x=\"470\" y=\"21\" width=\"170\" height=\"68\" rx=\"8\" fill=\"#EFF7F3\" stroke=\"#83AE9C\" stroke-width=\"1.15\"/><text x=\"555.0\" y=\"50.0\" fill=\"#1F5F50\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">Executor Session</text><text x=\"555.0\" y=\"72.0\" fill=\"#1F5F50\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">执行会话 A</text><path d=\"M182 121 H214 V55 H246\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#adsh)\"/><path d=\"M397 55 H469\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#adsh)\"/><rect x=\"247\" y=\"153\" width=\"150\" height=\"68\" rx=\"8\" fill=\"#FCF1E9\" stroke=\"#D99562\" stroke-width=\"1.15\"/><text x=\"322.0\" y=\"182.0\" fill=\"#8B3A13\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">Ticket B</text><text x=\"322.0\" y=\"204.0\" fill=\"#8B3A13\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">等待验收</text><rect x=\"470\" y=\"153\" width=\"170\" height=\"68\" rx=\"8\" fill=\"#FCF1E9\" stroke=\"#D99562\" stroke-width=\"1.15\"/><text x=\"555.0\" y=\"182.0\" fill=\"#8B3A13\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">Executor Session</text><text x=\"555.0\" y=\"204.0\" fill=\"#8B3A13\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">执行会话 B</text><path d=\"M182 121 H214 V187 H246\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#adsh)\"/><path d=\"M397 187 H469\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#adsh)\"/></svg>","caption":"图 1　DSH 公开原型中的工作关系","description":"同一条线程可关联多张已获授权的工作单。A、B 借用本文场景，省略受理过程。"},{"bodyHTML":"<p><a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/README.md\">DSH 公开原型</a>把范围限定在一个 GitHub 仓库，可以接入飞书。<a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/001-domain.md\">领域模型</a>允许一条讨论线程关联多张工作单（Ticket）。只有评估环节接受了工作，才会创建携带授权范围的 Ticket。<a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/003-execution.md\">执行器</a>为每张 Ticket 准备独立会话。原型也有<a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/005-panel.md\">管理面板</a>，优先展示需要人介入的事项。</p>\n<p><strong>DSH 原型已经能集中看待办。把它用作个人助理，还要回答“这些工作里，哪些是我的？”</strong> 例如，同事也在性能群交办了一项分析。我们都能读这个群，谁可以批准交付？</p>\n<table>\n<thead>\n<tr>\n<th>设计问题</th>\n<th>DSH 公开原型</th>\n<th>AIDO 的首版提案</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>工作从哪里来</td>\n<td>一个仓库的 GitHub 事件，可接入飞书</td>\n<td>本人在已绑定的 WeLink 群明确交办</td>\n</tr>\n<tr>\n<td>谁可以发起</td>\n<td>按各来源的身份和授权规则受理</td>\n<td>同一租户内，核对群消息发起人与个人账号的绑定</td>\n</tr>\n<tr>\n<td>在哪里跟进</td>\n<td>回复原对话，面板提示待处理事项</td>\n<td>私有 Jarvis 跨群汇总，答复定向送给对应工作</td>\n</tr>\n</tbody></table>\n<p>DSH 的<a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/001-domain.md\">授权模型</a>保留各来源自己的身份，不跨来源映射。AIDO 先把个人视图限定为本人交办且仍有权访问的工作。同事的分析不会因为我们碰巧在同一个群里，就变成我可以验收的工作。</p>\n"},{"heading":"从原群回帖到个人跟进","id":"handoff","tocBreak":false,"bodyHTML":"<p>我们最初的想法很自然。用户在哪个群发起任务，就在哪个群收结果。可如果用户同时给十个群派了活，谁来替他记住哪些工作还在等待决定？</p>\n<p>假设协调者收到「分析延迟」，把工作派出去，随即回复「已派发」。此时协调者这一轮已经结束，执行分析的会话还在跑。如果消息桥只监听协调者这一轮，它能报告派发成功，之后分析因统计口径不明而停下来，用户却可能收不到问题。</p>\n<p>把每条消息的来源和回帖目标记录下来，可以解决结果送往哪里的问题。至于分析还在等谁、周报能否验收，需要继续跟踪两件工作的状态。</p>\n<p><strong>在 AIDO 里，我们用工作项（WorkItem）持续跟踪交办的结果。</strong> 它是一件工作的长期记录，保存目标、状态、待答问题与产物。用户暂停、恢复或退回返工时，仍然在跟进原来那件事。</p>\n"},{"heading":"群会话提供上下文，工作项保留进度","id":"design","tocBreak":false,"bodyHTML":"<p>为什么 WeBot 要按群绑定？同一项目的性能群和发布群里都可能有一份叫「压测报告」的附件。用户说「用刚才那份」时，WeBot 可以先沿本群的回复链找，再从有权读取的材料中挑选。仍有歧义就请用户确认。</p>\n<p>在我们的方案里，一个项目可以绑定多个群级 WeBot。Jarvis 通过独立的群会话与每个 WeBot 协作。<strong>同一群里的 A 和 B 可以引用同一份报告，却必须可以分别等待、返工和验收。</strong></p>\n"},{"id":"fig-2","diagram":"<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Jarvis 通过工作项协调两个群的三项工作。A 与 B 引用同一群的上下文，但各有执行会话。\" viewBox=\"0 0 652 368\" style=\"display:block;width:100%;height:auto;font-family:Inter,Arial,Noto Sans CJK SC,Microsoft YaHei,sans-serif\"><defs><marker id=\"aaido\" markerWidth=\"8\" markerHeight=\"7\" refX=\"7\" refY=\"3.5\" orient=\"auto-start-reverse\"><path d=\"M0 0 L7 3.5 L0 7Z\" fill=\"#79786F\"/></marker></defs><rect width=\"652\" height=\"368\" fill=\"white\"/><rect x=\"177\" y=\"9\" width=\"468\" height=\"209\" fill=\"#FCFBF9\" stroke=\"#D5D1C8\" rx=\"10\"/><text x=\"409\" y=\"35\" fill=\"#47453D\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">性能群 WeBot  ·  群会话 S₁</text><rect x=\"177\" y=\"232\" width=\"468\" height=\"127\" fill=\"#FCFBF9\" stroke=\"#D5D1C8\" rx=\"10\"/><text x=\"409\" y=\"258\" fill=\"#47453D\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">评审群 WeBot  ·  群会话 S₂</text><rect x=\"6\" y=\"136\" width=\"136\" height=\"91\" rx=\"8\" fill=\"#F8F7F4\" stroke=\"#C8C3B9\" stroke-width=\"1.15\"/><text x=\"74.0\" y=\"176.5\" fill=\"#393934\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">个人 Jarvis</text><text x=\"74.0\" y=\"198.5\" fill=\"#393934\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">按工作项协调</text><rect x=\"202\" y=\"56\" width=\"170\" height=\"64\" rx=\"8\" fill=\"#EFF7F3\" stroke=\"#83AE9C\" stroke-width=\"1.15\"/><text x=\"287.0\" y=\"83.0\" fill=\"#1F5F50\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">WorkItem A</text><text x=\"287.0\" y=\"105.0\" fill=\"#1F5F50\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">延迟分析</text><rect x=\"438\" y=\"56\" width=\"185\" height=\"64\" rx=\"8\" fill=\"#EFF7F3\" stroke=\"#83AE9C\" stroke-width=\"1.15\"/><text x=\"530.5\" y=\"83.0\" fill=\"#1F5F50\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">执行会话 A</text><text x=\"530.5\" y=\"105.0\" fill=\"#1F5F50\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">等待答复</text><path d=\"M372 88 H437\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\" marker-start=\"url(#aaido)\"/><rect x=\"202\" y=\"138\" width=\"170\" height=\"64\" rx=\"8\" fill=\"#FCF1E9\" stroke=\"#D99562\" stroke-width=\"1.15\"/><text x=\"287.0\" y=\"165.0\" fill=\"#8B3A13\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">WorkItem B</text><text x=\"287.0\" y=\"187.0\" fill=\"#8B3A13\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">整理周报</text><rect x=\"438\" y=\"138\" width=\"185\" height=\"64\" rx=\"8\" fill=\"#FCF1E9\" stroke=\"#D99562\" stroke-width=\"1.15\"/><text x=\"530.5\" y=\"165.0\" fill=\"#8B3A13\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">执行会话 B</text><text x=\"530.5\" y=\"187.0\" fill=\"#8B3A13\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">等待验收</text><path d=\"M372 170 H437\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\" marker-start=\"url(#aaido)\"/><rect x=\"202\" y=\"279\" width=\"170\" height=\"64\" rx=\"8\" fill=\"#F0F5FA\" stroke=\"#91AFC3\" stroke-width=\"1.15\"/><text x=\"287.0\" y=\"306.0\" fill=\"#285272\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">WorkItem C</text><text x=\"287.0\" y=\"328.0\" fill=\"#285272\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">PR 评审</text><rect x=\"438\" y=\"279\" width=\"185\" height=\"64\" rx=\"8\" fill=\"#F0F5FA\" stroke=\"#91AFC3\" stroke-width=\"1.15\"/><text x=\"530.5\" y=\"306.0\" fill=\"#285272\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">执行会话 C</text><text x=\"530.5\" y=\"328.0\" fill=\"#285272\" font-size=\"13\" font-weight=\"400\" text-anchor=\"middle\">等待验收</text><path d=\"M372 311 H437\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\" marker-start=\"url(#aaido)\"/><path d=\"M142 181 H161 V88 H201\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\"/><path d=\"M161 181 V311 H201\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\"/><path d=\"M161 170 H201\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\"/><path d=\"M161 181 H142\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aaido)\"/></svg>","caption":"图 2　AIDO 目标架构","description":"每一行是一件工作，外框表示群聊来源。Jarvis 按工作项收发状态和指令，群聊历史留在各自的群会话。"},{"bodyHTML":"<p>一个用户只有一个 Jarvis。它通过私有的协调会话（Supervisor Session）跟进本人的工作。WeBot 是它在群聊里的协作对象之一。长期看，代码评审、邮件和日程也可以进入个人工作视图。首版先验证 WeLink 群里的明确交办，日常讨论和简单问答不用建项。</p>\n<p>执行会话（Execution Session）保留做事需要的上下文。一次运行叫 Run。例如，A 的第一轮收集数据，第二轮按用户确认的口径重算。轮次变了，工作编号 A 不变。负责 B 的执行会话可以同时补上风险负责人。</p>\n<p>这项选择有代价。把执行分开后，B 不会自动知道 A 刚刚改了统计口径。如果周报需要引用重算结果，就得明确指定采用 A 的哪一版产物。<strong>隔离能避免指令串到别处，跨任务依赖仍需显式交代。</strong></p>\n"},{"heading":"为什么不能直接纳管整个群会话","id":"identity","tocBreak":false,"bodyHTML":"<p>如果某个会话一直只做延迟分析，直接把它当作一件工作来跟踪很合适。麻烦出在同一会话又接到了周报。</p>\n<p>考虑一种最简单的实现。系统用会话编号查找工作项，找到了就返回已有记录。假设群会话 S 已经绑定 A，第二次拿 S 去纳管 B，依然会拿回 A。<strong>这条捷径保住了会话的唯一绑定，却没给周报留下独立的工作编号。</strong></p>\n<table>\n<thead>\n<tr>\n<th>同一组输入</th>\n<th>再次纳管群会话 S</th>\n<th>按交办分别建项</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>先交办分析，再交办周报</td>\n<td>第二次仍返回 A</td>\n<td>A、B 各有编号</td>\n</tr>\n<tr>\n<td>分析等答复，周报待验收</td>\n<td>一张卡无法分别操作</td>\n<td>回答 A，B 保持待验收</td>\n</tr>\n</tbody></table>\n<p>这组对照只改变工作项的创建方式。群聊的成员、文件和对话内容都相同。两种方案都能找到压测报告，只有按交办分别建项，才能让 A 继续而 B 保持待验收。</p>\n<p>我们打算在核对身份和交办意图后，先建工作项，再为新工作建立执行会话。群成员仍然只和本群 WeBot 交互，个人 Jarvis 的会话保持私有。</p>\n<p>这里还有一个容易被忽略的细节。两个群都说「整理周报」，是两次独立交办。同一条消息因网络重试送了两次，则应返回原编号。首版可以用租户、连接账号、群和来源消息 ID 识别重投，用工作编号关联后续补充。若一条消息里有两件独立工作，还得为两项分别编号。</p>\n"},{"heading":"「排除预热」应该送到哪里","id":"answer","tocBreak":false,"bodyHTML":"<p>我在 Jarvis 点开 A 的问题作答时，系统已经知道我选中了哪件工作。假如我直接输入「继续」，而 A 和 B 都在等确认，Jarvis 应该先让我选。猜错一次，受影响的可能是另一份即将交付的报告。</p>\n"},{"id":"fig-3","diagram":"<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"用户选中工作 A 后由 Jarvis 传递答复，执行方回执后才显示继续运行\" viewBox=\"0 0 652 365\" style=\"display:block;width:100%;height:auto;font-family:Inter,Arial,Noto Sans CJK SC,Microsoft YaHei,sans-serif\"><defs><marker id=\"aanswer\" markerWidth=\"8\" markerHeight=\"7\" refX=\"7\" refY=\"3.5\" orient=\"auto-start-reverse\"><path d=\"M0 0 L7 3.5 L0 7Z\" fill=\"#79786F\"/></marker></defs><rect width=\"652\" height=\"365\" fill=\"white\"/><rect x=\"15\" y=\"12\" width=\"128\" height=\"42\" rx=\"8\" fill=\"#F8F7F4\" stroke=\"#C8C3B9\" stroke-width=\"1.15\"/><text x=\"79.0\" y=\"38.5\" fill=\"#393934\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">用户</text><path d=\"M79 54 V350\" stroke=\"#C6C3BB\" stroke-dasharray=\"4 4\"/><rect x=\"178\" y=\"12\" width=\"128\" height=\"42\" rx=\"8\" fill=\"#FCF1E9\" stroke=\"#D99562\" stroke-width=\"1.15\"/><text x=\"242.0\" y=\"38.5\" fill=\"#8B3A13\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">Jarvis</text><path d=\"M242 54 V350\" stroke=\"#C6C3BB\" stroke-dasharray=\"4 4\"/><rect x=\"347\" y=\"12\" width=\"128\" height=\"42\" rx=\"8\" fill=\"#EFF7F3\" stroke=\"#83AE9C\" stroke-width=\"1.15\"/><text x=\"411.0\" y=\"38.5\" fill=\"#1F5F50\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">工作项服务</text><path d=\"M411 54 V350\" stroke=\"#C6C3BB\" stroke-dasharray=\"4 4\"/><rect x=\"510\" y=\"12\" width=\"128\" height=\"42\" rx=\"8\" fill=\"#F0F5FA\" stroke=\"#91AFC3\" stroke-width=\"1.15\"/><text x=\"574.0\" y=\"38.5\" fill=\"#285272\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">执行会话 A</text><path d=\"M574 54 V350\" stroke=\"#C6C3BB\" stroke-dasharray=\"4 4\"/><path d=\"M79 99 H242\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aanswer)\"/><text x=\"160.5\" y=\"89\" fill=\"#403F39\" font-size=\"14\" font-weight=\"400\" text-anchor=\"middle\">A · 排除预热</text><path d=\"M242 147 H411\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aanswer)\"/><text x=\"326.5\" y=\"137\" fill=\"#403F39\" font-size=\"14\" font-weight=\"400\" text-anchor=\"middle\">提交工作与问题编号</text><rect x=\"280\" y=\"168\" width=\"262\" height=\"34\" rx=\"8\" fill=\"#EFF7F3\" stroke=\"#83AE9C\" stroke-width=\"1.15\"/><text x=\"411.0\" y=\"190.5\" fill=\"#1F5F50\" font-size=\"15\" font-weight=\"600\" text-anchor=\"middle\">核对权限、问题和当前运行</text><path d=\"M411 236 H574\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aanswer)\"/><text x=\"492.5\" y=\"226\" fill=\"#403F39\" font-size=\"14\" font-weight=\"400\" text-anchor=\"middle\">向 A 传递答复</text><path d=\"M574 278 H411\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aanswer)\" stroke-dasharray=\"5 4\"/><text x=\"492.5\" y=\"268\" fill=\"#403F39\" font-size=\"14\" font-weight=\"400\" text-anchor=\"middle\">确认已采纳</text><path d=\"M411 315 H242\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aanswer)\" stroke-dasharray=\"5 4\"/><text x=\"326.5\" y=\"305\" fill=\"#403F39\" font-size=\"14\" font-weight=\"400\" text-anchor=\"middle\">更新 A 的状态</text><path d=\"M242 351 H79\" fill=\"none\" stroke=\"#79786F\" stroke-width=\"1.45\" stroke-linejoin=\"round\" marker-end=\"url(#aanswer)\" stroke-dasharray=\"5 4\"/><text x=\"160.5\" y=\"341\" fill=\"#403F39\" font-size=\"14\" font-weight=\"400\" text-anchor=\"middle\">A 已继续</text></svg>","caption":"图 3　对 A 作答的目标时序","description":"箭头表示先后关系，虚线表示回执。图示假定 A 只有这一道必答题，B 和原群都不会收到答复。"},{"bodyHTML":"<p><strong>在 Jarvis 里答复，要先确认这件工作、这轮运行、这个问题仍然匹配。</strong> 工作编号 A 在返工后仍然有效，上一轮关于预热的问题却可能已经失效。</p>\n<p>工作项服务可以比对事件的运行编号和当前运行编号，拦住旧轮次的完成事件。但如果同一轮先后问了「排除预热吗」和「剔除失败请求吗」，两道问题的运行编号相同。这时还要核对问题编号，避免用户回答其中一问，另一问也被清掉。</p>\n<p>还有一种更隐蔽的失败。执行方已采纳「排除预热」，回执却丢了。Jarvis 此时只能显示「等待回执」。我们建议执行方持久记录这次答复的处理结果。<strong>用户重试同一答复时，执行方应返回原回执，避免重复启动计算。</strong> 如果用户改变主意，改成「保留预热」，则要作为一次新的更正处理。</p>\n<div class=\"try\" aria-label=\"问题路由演示\">\n<div class=\"trytop\"><span>试一试 · 答复到达之后</span><span>机制示意</span></div>\n<div class=\"initial\">A 等待确认是否排除预热，B 已交初稿。选择一个情境，观察「排除预热」这句话能否让 A 继续。</div>\n<div class=\"choices\" role=\"group\" aria-label=\"选择答复情境\">\n<button data-case=\"ok\">正常答复</button><button data-case=\"again\">丢回执后重试</button><button data-case=\"two\">同轮两问</button><button data-case=\"late\">旧轮次完成</button><button data-case=\"missing\">回执未到</button><button data-case=\"denied\">权限撤销</button>\n</div>\n<div aria-live=\"polite\" aria-atomic=\"true\">\n<div class=\"worked\"><div><small>A　延迟分析</small><b id=\"astate\"></b></div><div><small>B　周报</small><b>待验收</b></div></div>\n<p id=\"explain\"></p>\n</div>\n</div>\n\n\n<p>如果我已经失去访问权，Jarvis 要停止展示相关内容并拒绝后续操作，原有产物链接也要重新鉴权。个人答复默认只进入目标执行会话。</p>\n<p>这和 <a href=\"https://a2a-protocol.org/v1.0.1/topics/life-of-a-task/\">A2A 规范中上下文与任务的区分</a>有相似之处。同一段交互可以包含多个任务，后续消息可以指明要继续哪一项。这里借用的是这个区分，AIDO 的设计没有依赖该协议。</p>\n"},{"heading":"第十一件事才是验收的关键","id":"test","tocBreak":false,"bodyHTML":"<p>如果十个群各交办一件工作，按群显示十行进度，演示看起来就能成立。<strong>在任意一个群再交办一件事，才能看出系统究竟在跟踪群，还是在跟踪工作。</strong></p>\n<p>验收时，我会让 A 停在口径确认，让 B 先交付初稿。接着只在 Jarvis 里回复 A「排除预热」，再把 B 退回补充风险负责人。故意丢掉 A 的首次回执，再重试同一答复，并重放 B 上一轮的完成事件。查执行记录和工作卡，A 应只启动一次重算，B 应保持返工中。</p>\n<p>如果用户只需要定时读一份群摘要，保留来源链接就够了。等到用户需要离开群聊、隔天回来、只让其中一件事继续，稳定的工作编号才值得这份额外成本。</p>\n<p><strong>十个群是工作的来源。十一件事，才是我希望 Jarvis 记住的东西。</strong></p>\n"},{"heading":"资料与版本","id":"refs","tocBreak":true,"bodyHTML":"<ul>\n<li><strong>设计设想</strong>　<a href=\"https://offloop.org/learn/exploring-deepseek-super-agent-design\">DSH 设计文章英译版</a>的第 2 节和第 8.3 节分别讨论并行执行与权限边界。本文依据译文解释设计意图。</li>\n<li><strong>研究原型</strong>　<a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/000-philosophy.md\">DSH 的注意力原则</a>与<a href=\"https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/007-architecture.md\">架构索引</a>固定在 <code>8c32a9d</code>。公开代码与文章设想有差异。</li>\n<li><strong>协议参考</strong>　<a href=\"https://a2a-protocol.org/v1.0.1/topics/life-of-a-task/\">A2A v1.0.1 的任务生命周期</a>区分上下文和任务。三张图均为本文绘制，图 1 依据 DSH 原型，图 2 和图 3 展示 AIDO 提案。</li>\n</ul>\n"}];
+let scenario='ok';
+const scenarioData={
+ok:['继续计算','问题仍有效，执行方确认已采纳。A 进入下一轮，B 继续等待验收。'],
+again:['继续计算','第一次答复已生效，但回执丢了。执行方识别出重试，返回原回执，A 只启动一次重算。'],
+two:['仍有一问','A 同时询问是否排除预热、是否剔除失败请求。只答了第一问，第二问仍然待答。'],
+late:['继续计算','A 已进入第二轮。第一轮的完成事件此时才到，运行编号不匹配，不能把 A 改成待验收。'],
+missing:['等待回执','已提交答复，但执行方尚未确认。Jarvis 还不能承诺 A 已经继续。'],
+denied:['无权访问','假设只撤销了 A 的访问权。Jarvis 拒绝答复，不再返回 A 的内容。B 的授权仍有效。']
+};
+function switchDemo(key) {
+scenario=key;
+const el=document.querySelector('.try');
+if(!el)return;
+el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===key)));
+el.querySelector('small').textContent=key==='denied'?'A　受限工作':'A　延迟分析';
+el.querySelector('#astate').textContent=scenarioData[key][0];
+el.querySelector('#explain').textContent=scenarioData[key][1];
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-case]');if(t)switchDemo(t.dataset.case)});
+
+var SERIF = getComputedStyle(document.documentElement).getPropertyValue('--serif').trim();
+var SANS = getComputedStyle(document.documentElement).getPropertyValue('--sans').trim();
+
+// 标题自适应：二分搜索最大字号，限制在 maxLines 行内
+function fitTitle(text, maxWidth, maxLines) {
+  var lo = 23, hi = 44, best = lo;
+  var minTitle = prepareWithSegments(text, '700 ' + lo + 'px ' + SERIF);
+  var bestLines = layoutWithLines(minTitle, maxWidth, Math.round(lo * 1.15)).lines;
+  while (lo <= hi) {
+    var size = Math.floor((lo + hi) / 2);
+    var font = '700 ' + size + 'px ' + SERIF;
+    var lh = Math.round(size * 1.15);
+    var p = prepareWithSegments(text, font);
+    var result = layoutWithLines(p, maxWidth, lh);
+    if (result.lineCount <= maxLines) {
+      best = size;
+      bestLines = result.lines;
+      lo = size + 1;
+    } else {
+      hi = size - 1;
+    }
+  }
+  return { size: best, lineHeight: Math.round(best * 1.15), lines: bestLines };
+}
+
+// ═══════════════════════════════════════
+// ④ 渲染
+// ═══════════════════════════════════════
+var titleWrap = document.getElementById('title-wrap');
+var leadWrap = document.getElementById('lead-wrap');
+var sectionsWrap = document.getElementById('sections-wrap');
+
+
+
+// Resolve chapter IDs once so the navigation survives a layout re-render.
+const reservedSectionIds = new Set(SECTIONS.map(section => section.id).filter(Boolean));
+const sectionIds = SECTIONS.map((section, index) => {
+  if (section.id) return section.id;
+  if (!section.heading || section.diagram || section.image) return '';
+  let id = 'section-' + (index + 1);
+  while (reservedSectionIds.has(id)) id += '-heading';
+  reservedSectionIds.add(id);
+  return id;
+});
+
+function figureZoom(figure, trigger) {
+  const label = figure.lang === 'en' || document.documentElement.lang.startsWith('en')
+    ? ['Zoom figure', 'Close figure']
+    : ['放大图片', '关闭图片'];
+  const description = trigger.getAttribute('aria-label') ||
+    trigger.querySelector('[aria-label]')?.getAttribute('aria-label') || trigger.alt || '';
+
+  function toggle(visible) {
+    figure.classList.toggle('zoomed', visible);
+    trigger.setAttribute('aria-expanded', String(visible));
+    trigger.setAttribute('aria-label', [label[Number(visible)], description].filter(Boolean).join(' · '));
+  }
+
+  trigger.classList.add('figure-zoom-target');
+  trigger.tabIndex = 0;
+  trigger.setAttribute('role', 'button');
+  toggle(false);
+  trigger.addEventListener('click', event => {
+    const selection = window.getSelection();
+    if (event.target.closest('a, button, input, select, textarea, summary') ||
+        (selection && !selection.isCollapsed && trigger.contains(selection.anchorNode))) return;
+    event.stopPropagation();
+    document.querySelectorAll('.figure-block.zoomed').forEach(other => {
+      if (other !== figure) other.dispatchEvent(new Event('close-figure'));
+    });
+    toggle(!figure.classList.contains('zoomed'));
+  });
+  trigger.addEventListener('keydown', event => {
+    if (event.target === trigger && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      trigger.click();
+    }
+  });
+  figure.addEventListener('close-figure', () => toggle(false));
+  figure.addEventListener('click', event => {
+    if (event.target === figure) toggle(false);
+  });
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    document.querySelectorAll('.figure-block.zoomed').forEach(figure => figure.dispatchEvent(new Event('close-figure')));
+  }
+});
+
+function render() {
+  var pageW = titleWrap.clientWidth;
+
+  // ---- Title: pretext 自适应字号 ----
+  var title = fitTitle(TITLE, pageW, 3);
+  titleWrap.innerHTML = '';
+  for (var i = 0; i < title.lines.length; i++) {
+    var el = document.createElement('span');
+    el.className = 'title-line';
+    el.textContent = title.lines[i].text;
+    el.style.fontSize = title.size + 'px';
+    el.style.lineHeight = title.lineHeight + 'px';
+    titleWrap.appendChild(el);
+  }
+
+  // ---- Lead: pretext 测量行数，CSS 正常渲染 ----
+  var leadFont = '500 15.5px ' + SANS;
+  var leadLH = 26;
+  var leadP = prepareWithSegments(LEAD, leadFont);
+  var leadResult = layoutWithLines(leadP, pageW, leadLH);
+
+  leadWrap.innerHTML = '';
+  leadWrap.className = 'lead-block';
+  for (var i = 0; i < leadResult.lines.length; i++) {
+    var span = document.createElement('span');
+    span.textContent = leadResult.lines[i].text;
+    leadWrap.appendChild(span);
+    if (i < leadResult.lines.length - 1) {
+      leadWrap.appendChild(document.createTextNode(' '));
+    }
+  }
+  // 用 pretext 测量的行数设置精确高度，避免 CLS
+  leadWrap.style.height = leadResult.lineCount * leadLH + 'px';
+
+  leadWrap.textContent=LEAD;
+  // ---- Sections: pretext 测量，CSS 渲染 ----
+  sectionsWrap.innerHTML = '';
+
+  for (var si = 0; si < SECTIONS.length; si++) {
+    var s = SECTIONS[si];
+
+    // figure section
+    if (s.diagram || s.image) {
+      var figSec = document.createElement('div');
+      figSec.className = 'section';
+      if (s.id) figSec.id = s.id;
+      var figBlock = document.createElement('figure');
+      figBlock.className = 'figure-block';
+      var zoomTarget;
+      if (s.diagram) {
+        figBlock.setAttribute('data-native', '');
+        zoomTarget = document.createElement('div');
+        zoomTarget.className = 'figure-content';
+        zoomTarget.innerHTML = s.diagram;
+        figBlock.appendChild(zoomTarget);
+      } else {
+        var img = document.createElement('img');
+        img.src = s.image;
+        img.alt = s.alt || s.description || s.caption || '';
+        (function(block, imgEl, promptText, captionText) {
+          imgEl.onerror = function() {
+            imgEl.style.display = 'none';
+            var ph = document.createElement('div');
+            ph.className = 'figure-placeholder';
+            ph.innerHTML = '<div class="figure-placeholder-icon">&#9634;</div>' +
+              '<div class="figure-placeholder-label">待生成插图</div>' +
+              (promptText ? '<div class="figure-placeholder-prompt">' + promptText.replace(/</g,'&lt;') + '</div>' : '');
+            block.insertBefore(ph, block.firstChild);
+          };
+        })(figBlock, img, s.prompt, s.caption);
+        figBlock.appendChild(img);
+        zoomTarget = img;
+      }
+      if (s.caption) {
+        const caption = document.createElement('figcaption');
+        caption.className = 'figure-caption';
+        const title = document.createElement('strong');
+        title.lang = 'en';
+        title.textContent = s.caption;
+        caption.appendChild(title);
+        if (s.description || s.source) {
+          const detail = document.createElement('p');
+          detail.textContent = s.description || '';
+          if (s.source) {
+            if (s.description) detail.append(' ');
+            const source = document.createElement('a');
+            source.href = s.source;
+            source.textContent = s.sourceLabel || 'Source';
+            detail.appendChild(source);
+          }
+          caption.appendChild(detail);
+        }
+        figBlock.appendChild(caption);
+      }
+      if (s.prompt) {
+        var promptEl = document.createElement('div');
+        promptEl.className = 'figure-prompt-vis';
+        promptEl.textContent = s.prompt;
+        figBlock.appendChild(promptEl);
+        figBlock.setAttribute('data-prompt', s.prompt);
+      }
+      figSec.appendChild(figBlock);
+      sectionsWrap.appendChild(figSec);
+      figureZoom(figBlock, zoomTarget);
+      continue;
+    }
+
+    var sec = document.createElement('div');
+    sec.className = 'section';
+    if (sectionIds[si]) sec.id = sectionIds[si];
+    if (s.heading) sec.tabIndex = -1;
+
+    if (s.heading) {
+      var hEl = document.createElement('h2');
+      hEl.className = 'section-h';
+      hEl.textContent = s.heading;
+      sec.appendChild(hEl);
+    }
+
+    // callout (if any)
+    if (s.callout) {
+      var cEl = document.createElement('div');
+      cEl.className = 'callout';
+      cEl.textContent = s.callout;
+      sec.appendChild(cEl);
+    }
+
+    // body
+    var bEl = document.createElement('div');
+    bEl.className = 'section-body';
+    if (s.bodyHTML) {
+      bEl.innerHTML = s.bodyHTML;
+    } else {
+      bEl.textContent = s.body;
+      var bFont = '400 17px ' + SERIF;
+      var bP = prepareWithSegments(s.body, bFont);
+      var bResult = layoutWithLines(bP, pageW, 30);
+      bEl.style.height = bResult.lineCount * 30 + 'px';
+    }
+    sec.appendChild(bEl);
+
+    sectionsWrap.appendChild(sec);
+  }
+ switchDemo(scenario);
+}
+function initArticleToc() {
+  const nav = document.querySelector('.article-toc');
+  const list = nav.querySelector('.toc-list');
+  const toggle = nav.querySelector('.toc-toggle');
+  const preview = nav.querySelector('.toc-preview');
+  const label = document.documentElement.lang.toLowerCase().startsWith('en') ? 'Contents' : '目录';
+  nav.setAttribute('aria-label', label);
+  nav.querySelector('.toc-heading').textContent = label;
+  nav.querySelector('.toc-toggle-label').textContent = label;
+
+  const chapters = new Map();
+  SECTIONS.forEach((section, index) => {
+    if (!section.heading || section.diagram || section.image) return;
+    const id = sectionIds[index];
+    const link = document.createElement('a');
+    link.href = '#' + encodeURIComponent(id);
+    link.textContent = section.tocLabel || section.heading;
+    const item = document.createElement('li');
+    if (section.tocBreak && chapters.size) item.className = 'toc-break';
+    item.append(link);
+    list.append(item);
+    chapters.set(id, link);
+  });
+  if (!chapters.size) return;
+  nav.hidden = false;
+
+  let activeLink;
+  let frame = 0;
+  let fragmentScrollY;
+
+  function setCurrent(link) {
+    if (activeLink === link) return;
+    activeLink?.removeAttribute('aria-current');
+    activeLink = link;
+    link.setAttribute('aria-current', 'location');
+    preview.textContent = link.textContent;
+    if (list.clientHeight && list.scrollHeight > list.clientHeight) {
+      const bounds = list.getBoundingClientRect();
+      const target = link.getBoundingClientRect();
+      if (target.top < bounds.top) list.scrollTop += target.top - bounds.top;
+      if (target.bottom > bounds.bottom) list.scrollTop += target.bottom - bounds.bottom;
+    }
+  }
+
+  function updateCurrent() {
+    frame = 0;
+    // A short article can keep the selected heading below the reading line.
+    if (fragmentScrollY === window.scrollY) return;
+    fragmentScrollY = undefined;
+    const readingLine = Math.min(148, Math.max(88, window.innerHeight * 0.22));
+    let current = chapters.values().next().value;
+    for (const [id, link] of chapters) {
+      const section = document.getElementById(id);
+      if (section && section.getBoundingClientRect().top > readingLine) break;
+      current = link;
+    }
+    setCurrent(current);
+  }
+
+  function selectFragment() {
+    for (const [id, link] of chapters) {
+      if (link.hash !== location.hash) continue;
+      document.getElementById(id)?.scrollIntoView();
+      fragmentScrollY = window.scrollY;
+      setCurrent(link);
+      return true;
+    }
+    return false;
+  }
+
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+  list.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    toggle.setAttribute('aria-expanded', 'false');
+    setCurrent(link);
+    if (link.hash === location.hash) requestAnimationFrame(selectFragment);
+  });
+  nav.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.focus();
+  });
+  window.addEventListener('scroll', () => {
+    if (!frame) frame = requestAnimationFrame(updateCurrent);
+  }, { passive: true });
+  window.addEventListener('hashchange', () => {
+    if (!selectFragment()) updateCurrent();
+  });
+  if (!selectFragment()) updateCurrent();
+}
+
+// ═══════════════════════════════════════
+// ⑤ 启动
+// ═══════════════════════════════════════
+document.title = TITLE;
+document.getElementById('article-meta').textContent = META;
+await document.fonts.ready;
+render();
+switchDemo(scenario);
+initArticleToc();
+
+var resizeTimer = 0;
+window.addEventListener('resize', function() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(render, 100);
+});
+
+// A brief ripple acknowledges a click on the reading surface.
+{
+  const ripple = document.getElementById('reading-ripple');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const interactive = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable], .figure-block';
+  let animation;
+
+  document.addEventListener('click', (event) => {
+    if (reducedMotion.matches || !event.detail || event.defaultPrevented ||
+        event.target.closest(interactive) || getSelection()?.isCollapsed === false) return;
+
+    animation?.cancel();
+    ripple.style.left = event.clientX + 'px';
+    ripple.style.top = event.clientY + 'px';
+    ripple.hidden = false;
+    const current = ripple.animate([
+      { transform: 'translate(-50%, -50%) scale(.18)', opacity: .88 },
+      { transform: 'translate(-50%, -50%) scale(.63)', opacity: .68, offset: .36 },
+      { transform: 'translate(-50%, -50%) scale(1.08)', opacity: 0 },
+    ], { duration: 560, easing: 'cubic-bezier(.17, .65, .32, 1)' });
+    animation = current;
+    current.onfinish = () => {
+      if (animation === current) ripple.hidden = true;
+    };
+  });
+}
+</script>
+</body>
+</html>

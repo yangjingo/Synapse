@@ -1,0 +1,54 @@
+{
+  "sha256": "37ee9c4b3c39dcca7830e332f80a31663c46ed3f966e06d051d99336ec23475a",
+  "claims": [
+    {
+      "id": "C01",
+      "quote": "Router 维持交互的连续性",
+      "evidence": "https://offloop.org/learn/exploring-deepseek-super-agent-design",
+      "status": "supported",
+      "note": "设计文英译版 §2.1 与 §2.2，按逻辑职责比较。"
+    },
+    {
+      "id": "C02",
+      "quote": "把范围限定在一个 GitHub 仓库",
+      "evidence": "https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/README.md",
+      "status": "supported",
+      "note": "原型的使用范围，未推广到 DSH 全部产品。"
+    },
+    {
+      "id": "C03",
+      "quote": "允许一条讨论线程关联多张工作单",
+      "evidence": "https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/001-domain.md",
+      "status": "supported",
+      "note": "Thread 定义，支持关联，未假定两条消息必然产生两个 Ticket。"
+    },
+    {
+      "id": "C04",
+      "quote": "为每张 Ticket 准备独立会话",
+      "evidence": "https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/003-execution.md",
+      "status": "supported",
+      "note": "The Executor 中的会话绑定。"
+    },
+    {
+      "id": "C05",
+      "quote": "优先展示需要人介入的事项",
+      "evidence": "https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/005-panel.md",
+      "status": "supported",
+      "note": "Three questions 与 Overview。"
+    },
+    {
+      "id": "C06",
+      "quote": "不跨来源映射",
+      "evidence": "https://github.com/deepseek-ai/dsh-superagent-prototype/blob/8c32a9dc5d72c033816c6a8110b37f40cf94fba4/docs/001-domain.md",
+      "status": "supported",
+      "note": "Policy 定义，只描述固定版本。"
+    },
+    {
+      "id": "C07",
+      "quote": "同一段交互可以包含多个任务",
+      "evidence": "https://a2a-protocol.org/v1.0.1/topics/life-of-a-task/",
+      "status": "supported",
+      "note": "v1.0.1 对 contextId 和 taskId 的解释，仅为类比。"
+    }
+  ]
+}
