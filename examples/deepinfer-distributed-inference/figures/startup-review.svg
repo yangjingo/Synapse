@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="REQ-EKV-16 and REQ-EKV-01 startup design compared with the PD1130 runtime path">
+<title>Startup design and PD1130 implementation review</title>
+<defs>
+  <marker id="review-control" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M1 1 L8 5 L1 9" fill="none" stroke="#99998F" stroke-width="1.1" stroke-linecap="round"/>
+  </marker>
+  <marker id="review-alert" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M1 1 L8 5 L1 9" fill="none" stroke="#9C3526" stroke-width="1.1" stroke-linecap="round"/>
+  </marker>
+  <style>
+    .t{font-family:Inter,"Noto Sans CJK SC","Microsoft YaHei",Arial,sans-serif;fill:#33271A}
+    .head{font-size:30px;font-weight:600}
+    .row{font-size:30px;font-weight:600;fill:#6B6257;letter-spacing:.04em}
+    .node{fill:#EDEDE4;stroke:#99998F;stroke-width:1.2}
+    .accent{fill:#F1E5DC;stroke:#9C3526;stroke-width:1.3}
+    .panel{fill:#F9F8F3;stroke:#99998F;stroke-width:1.2}
+    .label{font-size:26px;font-weight:600}
+    .small{font-size:27px;font-weight:400;fill:#6B6257}
+    .tiny{font-size:23px;font-weight:400;fill:#8A7F70}
+    .line{fill:none;stroke:#99998F;stroke-width:1.1;marker-end:url(#review-control)}
+    .alertline{fill:none;stroke:#9C3526;stroke-width:1.3;marker-end:url(#review-alert)}
+    .dash{fill:none;stroke:#9C3526;stroke-width:1.1;stroke-dasharray:5 5}
+  </style>
+</defs>
+<rect width="1200" height="700" fill="#EEEDE4"/>
+<rect class="panel" x="28" y="28" width="560" height="620" rx="14"/>
+<rect class="panel" x="612" y="28" width="560" height="620" rx="14"/>
+<text class="t head" x="56" y="70">DESIGN CONTRACT</text>
+<text class="t tiny" x="56" y="94">REQ-EKV-16 · REQ-EKV-01 · main</text>
+<text class="t head" x="640" y="70">PD1130 RUNTIME PATH</text>
+<text class="t tiny" x="640" y="94">integration/pd-1130 · inspected source</text>
+<text class="t row" x="56" y="137">01 / READY GATE</text>
+<rect class="node" x="55" y="157" width="104" height="66" rx="7"/>
+<text class="t label" x="107" y="185" text-anchor="middle">Worker</text>
+<text class="t small" x="107" y="205" text-anchor="middle">ready</text>
+<rect class="node" x="177" y="157" width="112" height="66" rx="7"/>
+<text class="t label" x="233" y="185" text-anchor="middle">Scheduler</text>
+<text class="t small" x="233" y="205" text-anchor="middle">bound</text>
+<rect class="accent" x="307" y="157" width="130" height="66" rx="7"/>
+<text class="t label" x="372" y="185" text-anchor="middle">PD Gate</text>
+<text class="t small" x="372" y="205" text-anchor="middle">3 checks</text>
+<rect class="node" x="455" y="157" width="104" height="66" rx="7"/>
+<text class="t label" x="507" y="195" text-anchor="middle">READY</text>
+<path class="line" d="M159 190 H177"/>
+<path class="line" d="M289 190 H307"/>
+<path class="line" d="M437 190 H455"/>
+<text class="t small" x="56" y="250">Config · Worker Connector · Scheduler binding</text>
+<text class="t row" x="640" y="137">01 / READY GATE</text>
+<rect class="node" x="640" y="157" width="120" height="66" rx="7"/>
+<text class="t label" x="700" y="185" text-anchor="middle">Build</text>
+<text class="t small" x="700" y="205" text-anchor="middle">engine args</text>
+<rect class="node" x="780" y="157" width="120" height="66" rx="7"/>
+<text class="t label" x="840" y="185" text-anchor="middle">ReadyFrame</text>
+<text class="t small" x="840" y="205" text-anchor="middle">metadata</text>
+<rect class="node" x="920" y="157" width="112" height="66" rx="7"/>
+<text class="t label" x="976" y="195" text-anchor="middle">Send READY</text>
+<path class="line" d="M760 190 H780"/>
+<path class="line" d="M900 190 H920"/>
+<rect class="accent" x="640" y="238" width="505" height="48" rx="7"/>
+<text class="t small" x="892" y="258" text-anchor="middle">Helper is defined and unit-tested;</text>
+<text class="t small" x="892" y="276" text-anchor="middle">no call found before READY.</text>
+<text class="t row" x="56" y="332">02 / CONNECTOR ORDER</text>
+<rect class="node" x="55" y="354" width="92" height="78" rx="7"/>
+<text class="t label" x="101" y="382" text-anchor="middle">Cache</text>
+<text class="t small" x="101" y="402" text-anchor="middle">Engine</text>
+<rect class="node" x="160" y="354" width="112" height="78" rx="7"/>
+<text class="t label" x="216" y="382" text-anchor="middle">P/D Worker</text>
+<text class="t small" x="216" y="402" text-anchor="middle">Connector</text>
+<rect class="node" x="285" y="354" width="78" height="78" rx="7"/>
+<text class="t label" x="324" y="394" text-anchor="middle">Warmup</text>
+<rect class="node" x="376" y="354" width="112" height="78" rx="7"/>
+<text class="t label" x="432" y="382" text-anchor="middle">Scheduler</text>
+<text class="t small" x="432" y="402" text-anchor="middle">Connector</text>
+<rect class="node" x="501" y="354" width="58" height="78" rx="7"/>
+<text class="t label" x="530" y="394" text-anchor="middle">READY</text>
+<path class="line" d="M147 393 H160"/><path class="line" d="M272 393 H285"/><path class="line" d="M363 393 H376"/><path class="line" d="M488 393 H501"/>
+<text class="t tiny" x="56" y="462">Design order: Worker Connector → Warmup</text>
+<text class="t tiny" x="56" y="480">→ Scheduler binding.</text>
+<text class="t row" x="640" y="332">02 / CONNECTOR ORDER</text>
+<rect class="node" x="640" y="354" width="88" height="78" rx="7"/>
+<text class="t label" x="684" y="382" text-anchor="middle">Cache</text>
+<text class="t small" x="684" y="402" text-anchor="middle">Engine</text>
+<rect class="node" x="738" y="354" width="94" height="78" rx="7"/>
+<text class="t label" x="785" y="382" text-anchor="middle">KV Store</text>
+<text class="t small" x="785" y="402" text-anchor="middle">init</text>
+<rect class="node" x="842" y="354" width="80" height="78" rx="7"/>
+<text class="t label" x="882" y="394" text-anchor="middle">Warmup</text>
+<rect class="accent" x="932" y="354" width="132" height="78" rx="7"/>
+<text class="t label" x="998" y="382" text-anchor="middle">P/D Worker</text>
+<text class="t small" x="998" y="402" text-anchor="middle">Connector</text>
+<rect class="node" x="1074" y="354" width="72" height="78" rx="7"/>
+<text class="t label" x="1110" y="394" text-anchor="middle">READY</text>
+<path class="line" d="M728 393 H738"/><path class="line" d="M832 393 H842"/><path class="alertline" d="M922 393 H932"/><path class="line" d="M1064 393 H1074"/>
+<text class="t small" x="640" y="462">PD1130 order: Warmup → P/D Connector</text>
+<text class="t small" x="640" y="480">→ READY.</text>
+<rect class="accent" x="640" y="500" width="506" height="62" rx="7"/>
+<text class="t small" x="893" y="523" text-anchor="middle">init_kv_store() = Pool Store / shared TE.</text>
+<text class="t small" x="893" y="544" text-anchor="middle">It is not P/D KVConnectorWorker / Scheduler binding.</text>
+<rect x="56" y="590" width="1088" height="38" rx="7" fill="#DBD9CF" stroke="#99998F"/>
+<text class="t small" x="600" y="614" text-anchor="middle">Review items · implementation differences require integration tests.</text>
+</svg>
