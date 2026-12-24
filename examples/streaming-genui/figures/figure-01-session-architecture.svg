@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 706" width="1040" height="706" role="img" aria-labelledby="title desc">
+<title id="title">One session, two render paths</title>
+<desc id="desc">Pi and Source events feed the Host. An HTTP snapshot and SSE updates reach the Workbench Store. React renders the transcript and derives a chart Spec from structured data.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#99998F" stroke-width="1.25"/></marker><marker id="accent" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#805137" stroke-width="1.25"/></marker></defs>
+<rect width="1040" height="706" fill="#EEEDE4"/>
+<g font-family="Inter, Arial, sans-serif">
+<rect x="32" y="32" width="976" height="164" rx="11" fill="#F9F8F3" stroke="#99998F" stroke-width="1.5"/>
+<rect x="32" y="274" width="976" height="400" rx="11" fill="#F9F8F3" stroke="#99998F" stroke-width="1.5"/>
+<text x="60" y="67" fill="#54544C" text-anchor="start" font-size="19" font-weight="600">AGENT HOST</text>
+<text x="60" y="309" fill="#54544C" text-anchor="start" font-size="19" font-weight="600">BROWSER WORKBENCH</text>
+<rect x="70" y="94" width="318" height="76" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="229.0" y="131.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Pi Agent + Source tools</text>
+<text x="229.0" y="157.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Text deltas and tool results</text>
+<rect x="682" y="94" width="276" height="76" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="820.0" y="131.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">SessionSnapshot</text>
+<text x="820.0" y="157.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Host reduces session events</text>
+<text x="535.0" y="124" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">Session events</text>
+<path d="M393 137 L677 137" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M765 173 L765 325" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" stroke-dasharray="6 7" marker-end="url(#arrow)"/>
+<text x="751" y="226" fill="#54544C" text-anchor="end" font-size="20" font-weight="400">HTTP snapshot</text>
+<path d="M871 173 L871 325" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<text x="886" y="226" fill="#805137" text-anchor="start" font-size="20" font-weight="600">SSE updates</text>
+<rect x="682" y="328" width="276" height="68" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="820.0" y="370.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Workbench Store</text>
+<path d="M820 399 L820 421" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="682" y="424" width="276" height="68" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="820.0" y="466.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">React Session</text>
+<path d="M772 495 L772 513 L257 513 L257 540" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M865 495 L865 540" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<rect x="72" y="543" width="370" height="85" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="257.0" y="584.5" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Transcript</text>
+<text x="257.0" y="610.5" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Run status, tool trace, Markdown</text>
+<rect x="548" y="543" width="410" height="94" rx="11" fill="#F0E1D4" stroke="#805137" stroke-width="1.5"/>
+<text x="753.0" y="589.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">json-render → React → ECharts</text>
+<text x="753.0" y="615.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Spec, registered widget, chart</text>
+</g>
+</svg>

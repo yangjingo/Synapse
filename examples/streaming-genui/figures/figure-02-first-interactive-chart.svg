@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 698" width="1040" height="698" role="img" aria-labelledby="title desc">
+<title id="title">First interaction within the same run</title>
+<desc id="desc">Schematic sequence. A market-data result enables the chart and the user changes the range. More text then arrives for the same run before it finishes.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#99998F" stroke-width="1.25"/></marker><marker id="accent" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#805137" stroke-width="1.25"/></marker></defs>
+<rect width="1040" height="698" fill="#EEEDE4"/>
+<g font-family="Inter, Arial, sans-serif">
+<rect x="38" y="34" width="202" height="59" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="139.0" y="71.5" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">User</text>
+<path d="M139 95 L139 634" fill="none" stroke="#B6B5A9" stroke-width="1.7" stroke-linejoin="round" stroke-dasharray="6 7"/>
+<rect x="293" y="34" width="202" height="59" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="394.0" y="71.5" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Browser</text>
+<path d="M394 95 L394 634" fill="none" stroke="#B6B5A9" stroke-width="1.7" stroke-linejoin="round" stroke-dasharray="6 7"/>
+<rect x="550" y="34" width="202" height="59" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="651.0" y="71.5" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Host</text>
+<path d="M651 95 L651 634" fill="none" stroke="#B6B5A9" stroke-width="1.7" stroke-linejoin="round" stroke-dasharray="6 7"/>
+<rect x="801" y="34" width="202" height="59" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="902.0" y="71.5" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Pi / Source</text>
+<path d="M902 95 L902 634" fill="none" stroke="#B6B5A9" stroke-width="1.7" stroke-linejoin="round" stroke-dasharray="6 7"/>
+<text x="266.5" y="132" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">Ask about volume</text>
+<path d="M144 145 L389 145" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="522.5" y="168" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">Start run</text>
+<path d="M399 181 L646 181" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="776.5" y="204" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">Fetch OHLCV</text>
+<path d="M656 217 L897 217" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="776.5" y="257" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">Tool result</text>
+<path d="M897 270 L656 270" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="522.5" y="307" fill="#805137" text-anchor="middle" font-size="20" font-weight="600">SSE: data ready</text>
+<path d="M646 320 L399 320" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<rect x="245" y="344" width="298" height="54" rx="11" fill="#F0E1D4" stroke="#805137" stroke-width="1.5"/>
+<text x="394.0" y="379.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Chart controls ready</text>
+<text x="266.5" y="430" fill="#805137" text-anchor="middle" font-size="20" font-weight="600">Drag time range</text>
+<path d="M144 443 L389 443" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<text x="266.5" y="476" fill="#805137" text-anchor="middle" font-size="20" font-weight="600">Range updates</text>
+<path d="M389 489 L144 489" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<text x="776.5" y="514" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">Later text delta</text>
+<path d="M897 527 L656 527" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="522.5" y="550" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">SSE: text continues</text>
+<path d="M646 563 L399 563" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="522.5" y="598" fill="#54544C" text-anchor="middle" font-size="20" font-weight="400">SSE: run complete</text>
+<path d="M646 611 L399 611" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="520" y="669" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Illustrative order · select and verify one runId</text>
+</g>
+</svg>

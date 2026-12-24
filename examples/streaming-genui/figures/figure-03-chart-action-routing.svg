@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 458" width="1040" height="458" role="img" aria-labelledby="title desc">
+<title id="title">Chart actions route by what they need</title>
+<desc id="desc">Zoom stays in the browser, missing interval data routes to the Source tool, and a selected candle becomes evidence for a follow-up Agent run.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#99998F" stroke-width="1.25"/></marker><marker id="accent" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#805137" stroke-width="1.25"/></marker></defs>
+<rect width="1040" height="458" fill="#EEEDE4"/>
+<g font-family="Inter, Arial, sans-serif">
+<text x="184" y="58" fill="#54544C" text-anchor="middle" font-size="19" font-weight="600">USER ACTION</text>
+<text x="510" y="58" fill="#54544C" text-anchor="middle" font-size="19" font-weight="600">WHERE IT RUNS</text>
+<text x="846" y="58" fill="#54544C" text-anchor="middle" font-size="19" font-weight="600">WHAT CHANGES</text>
+<path d="M306 127 L378 127" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M642 127 L704 127" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="52" y="84" width="254" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="179.0" y="126.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Drag time range</text>
+<text x="179.0" y="152.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Loaded candles</text>
+<rect x="378" y="84" width="264" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="510.0" y="135.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Browser</text>
+<rect x="704" y="84" width="284" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="846.0" y="126.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Viewport</text>
+<text x="846.0" y="152.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Zoom without a model call</text>
+<path d="M306 245 L378 245" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M642 245 L704 245" fill="none" stroke="#99998F" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="52" y="202" width="254" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="179.0" y="244.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Switch interval</text>
+<text x="179.0" y="270.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Missing 15-minute bars</text>
+<rect x="378" y="202" width="264" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="510.0" y="253.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Source tool</text>
+<rect x="704" y="202" width="284" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="846.0" y="244.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Data series</text>
+<text x="846.0" y="270.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Load the requested bars</text>
+<path d="M306 363 L378 363" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<path d="M642 363 L704 363" fill="none" stroke="#805137" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#accent)"/>
+<rect x="52" y="320" width="254" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="179.0" y="362.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Explain this candle</text>
+<text x="179.0" y="388.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Candle and data version</text>
+<rect x="378" y="320" width="264" height="86" rx="11" fill="#F0E1D4" stroke="#805137" stroke-width="1.5"/>
+<text x="510.0" y="371.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Pi Agent</text>
+<rect x="704" y="320" width="284" height="86" rx="11" fill="#EDEDE4" stroke="#99998F" stroke-width="1.5"/>
+<text x="846.0" y="362.0" fill="#302F29" text-anchor="middle" font-size="24" font-weight="600">Follow-up</text>
+<text x="846.0" y="388.0" fill="#54544C" text-anchor="middle" font-size="19" font-weight="400">Investigate selected candle</text>
+</g>
+</svg>
