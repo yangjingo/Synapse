@@ -342,6 +342,60 @@
     .figure-block.zoomed { z-index: 110; overscroll-behavior: contain; }
     .figure-block.zoomed .figure-caption { width: min(92vw, 760px); }
     .figure-prompt-vis { display: none; }
+    .figure-block[data-steps] {
+      padding-block: 14px;
+      border-block: 1px solid var(--border);
+      border-radius: 0;
+      font: 400 14px/1.55 var(--sans);
+      color: var(--ink);
+    }
+    .step-controls {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .step-controls :is(button, select) {
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px 12px;
+      border: 1px solid #CFC9BE;
+      border-radius: 6px;
+      color: inherit;
+      background: var(--bg);
+      font: inherit;
+      cursor: pointer;
+    }
+    .step-controls button:last-child { background: #843C18; color: white; border-color: #843C18; }
+    .step-controls button:disabled { color: #847C72; cursor: default; }
+    .step-controls :focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+    .step-detail { margin-top: 10px; color: #373832; min-height: 3.1em; }
+    .step-transcript { display: none; }
+    .figure-block[data-steps] .figure-content { padding: 2px 0; }
+    .figure-block[data-steps].zoomed {
+      background: var(--bg);
+      display: block;
+      padding: 22px 14px;
+      overflow: auto;
+    }
+    .figure-block[data-steps].zoomed > :is(.step-controls, .figure-content, .step-detail, .figure-caption) {
+      width: min(100%, 940px);
+      margin-inline: auto;
+    }
+    .figure-block[data-steps].zoomed .figure-caption {
+      background: var(--bg);
+      color: #5C584F;
+      padding-inline: 0;
+    }
+    @media (max-width: 520px) {
+      .step-controls { grid-template-columns: 1fr 1fr; }
+      .step-controls select { grid-column: 1 / -1; grid-row: 1; font-size: 16px; }
+    }
+    @media print {
+      .figure-block[data-steps] > :is(.step-controls, .step-detail, .figure-content) { display: none; }
+      .figure-block[data-steps].zoomed { position: static; padding: 0; }
+      .step-transcript { display: block; padding-left: 1.6em; }
+    }
     @media (max-width: 700px) {
       .figure-block.zoomed { display: block; overflow: auto; padding: 14px; }
       .figure-block.zoomed img { width: 700px; max-width: none; max-height: none; }
@@ -2539,7 +2593,7 @@ function setLocale(locale) {
 // ═══════════════════════════════════════
 // ② 内容
 // ═══════════════════════════════════════
-// 编辑本段的标题、作者与正文。独立图片用 image，内嵌图用 diagram。
+// 编辑本段的标题、作者与正文。图片用 image，内嵌图用 diagram，分步图用 walkthrough。
 var TITLE = "传输完成后，调度器才能继续推进请求";
 var META = "WhyJ Engineering";
 var LEAD = "远端加载和模型计算可以异步执行。调度器等到 Worker 确认目标块可用后，再让请求继续执行。";
@@ -2615,7 +2669,7 @@ var sectionsWrap = document.getElementById('sections-wrap');
 const reservedSectionIds = new Set(SECTIONS.map(section => section.id).filter(Boolean));
 const sectionIds = SECTIONS.map((section, index) => {
   if (section.id) return section.id;
-  if (!section.heading || section.diagram || section.image) return '';
+  if (!section.heading || section.diagram || section.image || section.walkthrough?.length) return '';
   let id = 'section-' + (index + 1);
   while (reservedSectionIds.has(id)) id += '-heading';
   reservedSectionIds.add(id);
@@ -2667,6 +2721,66 @@ document.addEventListener('keydown', event => {
   }
 });
 
+// Retain each figure's step across Pretext layout passes.
+const stepIndex = new WeakMap();
+const redrawSteps = new WeakMap();
+const stepResize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
+  for (const { target } of entries) redrawSteps.get(target)?.();
+});
+
+function mountWalkthrough(block, scene, section) {
+  const steps = section.walkthrough;
+  const en = document.documentElement.lang.startsWith('en');
+  const labels = en ? ['Previous', 'Choose step', 'Next', 'Restart'] : ['上一步', '选择步骤', '下一步', '从头看'];
+  block.setAttribute('data-steps', '');
+  const controls = document.createElement('div');
+  controls.className = 'step-controls';
+  const back = document.createElement('button');
+  const pick = document.createElement('select');
+  const next = document.createElement('button');
+  back.type = next.type = 'button';
+  back.textContent = labels[0];
+  pick.setAttribute('aria-label', [section.caption, labels[1]].filter(Boolean).join(' · '));
+  const detail = document.createElement('div');
+  detail.className = 'step-detail';
+  detail.setAttribute('role', 'status');
+  detail.setAttribute('aria-live', 'polite');
+  const transcript = document.createElement('ol');
+  transcript.className = 'step-transcript';
+  steps.forEach(({ label, detail }, i) => {
+    pick.add(new Option((i + 1) + ' / ' + steps.length + '　' + label, String(i)));
+    const entry = document.createElement('li');
+    entry.textContent = label + '　' + detail;
+    transcript.append(entry);
+  });
+  controls.append(back, pick, next);
+  scene.before(controls);
+  scene.after(detail, transcript);
+  scene.setAttribute('aria-label', section.caption || labels[1]);
+  let width;
+  function show(index, userAction = false) {
+    const step = steps[index];
+    const motion = userAction && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    width = scene.clientWidth;
+    stepIndex.set(section, index);
+    pick.selectedIndex = index;
+    if (index === 0 && document.activeElement === back) pick.focus();
+    back.disabled = index === 0;
+    next.textContent = labels[index === steps.length - 1 ? 3 : 2];
+    // As with diagram, only supply trusted markup from the article author.
+    scene.innerHTML = typeof step.diagram === 'function' ? step.diagram(width, motion) : step.diagram;
+    if (detail.textContent !== step.detail) detail.textContent = step.detail;
+  }
+  back.addEventListener('click', () => show(Math.max(0, pick.selectedIndex - 1), true));
+  next.addEventListener('click', () => show((pick.selectedIndex + 1) % steps.length, true));
+  pick.addEventListener('change', () => show(pick.selectedIndex, true));
+  redrawSteps.set(scene, () => {
+    if (scene.clientWidth !== width) show(pick.selectedIndex);
+  });
+  show(stepIndex.get(section) ?? 0);
+  stepResize?.observe(scene);
+}
+
 function render() {
   var pageW = titleWrap.clientWidth;
 
@@ -2702,24 +2816,25 @@ function render() {
   leadWrap.style.height = leadResult.lineCount * leadLH + 'px';
 
   // ---- Sections: pretext 测量，CSS 渲染 ----
+  stepResize?.disconnect();
   sectionsWrap.innerHTML = '';
 
   for (var si = 0; si < SECTIONS.length; si++) {
     var s = SECTIONS[si];
 
     // figure section
-    if (s.diagram || s.image) {
+    if (s.diagram || s.image || s.walkthrough?.length) {
       var figSec = document.createElement('div');
       figSec.className = 'section';
       if (s.id) figSec.id = s.id;
       var figBlock = document.createElement('figure');
       figBlock.className = 'figure-block';
       var zoomTarget;
-      if (s.diagram) {
+      if (s.diagram || s.walkthrough?.length) {
         figBlock.setAttribute('data-native', '');
         zoomTarget = document.createElement('div');
         zoomTarget.className = 'figure-content';
-        zoomTarget.innerHTML = s.diagram;
+        if (!s.walkthrough?.length) zoomTarget.innerHTML = s.diagram;
         figBlock.appendChild(zoomTarget);
       } else {
         var img = document.createElement('img');
@@ -2769,6 +2884,7 @@ function render() {
       }
       figSec.appendChild(figBlock);
       sectionsWrap.appendChild(figSec);
+      if (s.walkthrough?.length) mountWalkthrough(figBlock, zoomTarget, s);
       figureZoom(figBlock, zoomTarget);
       continue;
     }
@@ -2823,7 +2939,7 @@ function initArticleToc() {
 
   const chapters = new Map();
   SECTIONS.forEach((section, index) => {
-    if (!section.heading || section.diagram || section.image) return;
+    if (!section.heading || section.diagram || section.image || section.walkthrough?.length) return;
     const id = sectionIds[index];
     const link = document.createElement('a');
     link.href = '#' + encodeURIComponent(id);

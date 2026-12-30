@@ -17,7 +17,7 @@ description: >-
 | 论文解读、论文合成或 YJ Paper | [论文解读](references/paper.md) |
 | 团队、项目与工程决策 | [技术复盘](references/techreview.md) |
 | Blog、Paper 或 Slides 制图、重绘与验收，含多实例架构图 | [Warm Minimal Research 技术插图](references/image.md) |
-| 离线 HTML、Pretext 版式与文章内交互 | [HTML 排版](references/html-layout.md) · [Why.J Theater 博客模板](templates/whyj-theater-blog.html) |
+| 离线 HTML、Pretext 版式与文章内交互 | [HTML 排版](references/html-layout.md) · [逐步追踪状态](references/html-layout.md#逐步追踪状态) · [Why.J Theater 博客模板](templates/whyj-theater-blog.html) |
 | 多来源资料提取与结构化中间稿 | [资料提取](workflows/forge/WORKFLOW.md) · [DSL 格式](workflows/forge/FORGE.DSL.md) |
 | 长文试读、发布核验、主张追踪 | [按风险验证](references/review.md) · [博客检查脚本](scripts/blog_check.py) |
 
